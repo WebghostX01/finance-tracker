@@ -13,8 +13,10 @@ if (!process.env.JWT_SECRET) {
   throw new Error("JWT_SECRET is not set");
 }
 
+const allowedOrigins = process.env.CLIENT_URL?.split(",") ?? ["http://localhost:5173"];
+
 const app = express();
-app.use(cors());
+app.use(cors({ origin: allowedOrigins }));
 app.use(express.json());
 
 app.get("/health", (_req, res) => {
@@ -33,4 +35,5 @@ app.get("/me", requireAuth, (req, res) => {
   res.json({ userId: (req as AuthRequest).userId });
 });
 
-app.listen(4000, () => console.log("Server running on http://localhost:4000"));
+const PORT = Number(process.env.PORT) || 4000;
+app.listen(PORT, () => console.log(`Server running on port ${PORT}`));

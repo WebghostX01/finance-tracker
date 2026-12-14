@@ -22,3 +22,12 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+
+node_modules
+.env
+dist
+generated
+.agents
+.claude
+.windsurf

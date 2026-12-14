@@ -1,0 +1,163 @@
+import { ArrowDownCircle, ArrowUpCircle, BarChart3, PieChart, PiggyBank, Plus, Wallet } from "lucide-react";
+import Card from "../components/Card";
+import Delta from "../components/Delta";
+import { useAuth } from "../context/AuthContext";
+import { useSummary } from "../hooks/useSummary";
+import { useMonthly } from "../hooks/useMonthly";
+import { formatMoney, percentChange } from "../lib/format";
+import { useState } from "react";
+import TransactionModal from "../components/TransactionsModal";
+import type { TransactionType } from "../types";
+import IncomeExpenseChart from "../components/IncomeExpenseChart";
+import SpendingBreakdown from "../components/SpendingBreakdown";
+
+function greeting() {
+  const hour = new Date().getHours();
+  if (hour < 12) return "Good morning";
+  if (hour < 18) return "Good afternoon";
+  return "Good evening";
+}
+
+function Placeholder({ className = "h-8 w-32" }: { className?: string }) {
+  return <div className={`animate-pulse rounded bg-slate-100 ${className}`} />;
+}
+
+function Stat({
+  value,
+  change,
+  goodWhenUp,
+}: {
+  value?: number;
+  change: number | null;
+  goodWhenUp: boolean;
+}) {
+  if (value === undefined) return <Placeholder />;
+  return (
+    <>
+      <p className="text-2xl font-semibold text-slate-900">{formatMoney(value)}</p>
+      <Delta value={change} goodWhenUp={goodWhenUp} />
+    </>
+  );
+}
+
+export default function Dashboard() {
+  const { user } = useAuth();
+
+  const { data, error, refetch } = useSummary();
+  const [modalType, setModalType] = useState<TransactionType | null>(null);
+  const { data: monthly, refetch: refetchMonthly } = useMonthly();
+
+  const name = user?.email.split("@")[0];
+  const monthLabel = new Date().toLocaleDateString("en-US", { month: "long", year: "numeric" });
+
+  const burnRate = data && data.income > 0 ? (data.expenses / data.income) * 100 : null;
+  const savingsRatio = data && data.income > 0 ? ((data.income - data.expenses) / data.income) * 100 : null;
+
+  return (
+    <div className="space-y-6">
+      {/* greeting + actions */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold text-slate-900">
+            {greeting()}, {name} 👋
+          </h1>
+          <p className="mt-1 text-sm text-slate-500">Here's your overview for {monthLabel}.</p>
+        </div>
+        <div className="flex gap-2">
+          <button onClick={() => setModalType("EXPENSE")} className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800">
+            <Plus size={16} /> Add Expense
+          </button>
+          <button onClick={() => setModalType("INCOME")} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
+            <Plus size={16} /> Add Income
+          </button>
+        </div>
+      </div>
+
+      {error && <p className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
+
+      {/* summary cards */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Card title="Net Balance" icon={<Wallet size={16} />} className="sm:col-span-2 lg:row-span-2">
+          {!data ? (
+            <>
+              <Placeholder className="h-10 w-40" />
+              <Placeholder className="mt-6 h-3 w-full" />
+            </>
+          ) : (
+            <>
+              <p className="text-3xl font-semibold text-slate-900">{formatMoney(data.balance)}</p>
+              <div className="mt-6">
+                <div className="mb-1 flex justify-between text-xs text-slate-500">
+                  <span>Burn rate</span>
+                  <span>{burnRate === null ? "—" : `${burnRate.toFixed(0)}%`}</span>
+                </div>
+                <div className="h-2 rounded-full bg-slate-100">
+                  <div
+                    className={`h-2 rounded-full ${burnRate !== null && burnRate > 100 ? "bg-red-500" : "bg-blue-600"}`}
+                    style={{ width: `${Math.min(burnRate ?? 0, 100)}%` }}
+                  />
+                </div>
+                <p className="mt-3 text-xs text-slate-500">
+                  {burnRate === null
+                    ? "Add some income to see your burn rate."
+                    : `You've spent ${burnRate.toFixed(0)}% of this month's income.`}
+                </p>
+              </div>
+            </>
+          )}
+        </Card>
+
+        <Card title="Income" icon={<ArrowDownCircle size={16} />}>
+          <Stat
+            value={data?.income}
+            change={data ? percentChange(data.income, data.previous.income) : null}
+            goodWhenUp
+          />
+        </Card>
+
+        <Card title="Expenses" icon={<ArrowUpCircle size={16} />}>
+          <Stat
+            value={data?.expenses}
+            change={data ? percentChange(data.expenses, data.previous.expenses) : null}
+            goodWhenUp={false}
+          />
+        </Card>
+
+        <Card title="Savings Ratio" icon={<PiggyBank size={16} />} className="sm:col-span-2">
+          {!data ? (
+            <Placeholder />
+          ) : (
+            <>
+              <p className="text-2xl font-semibold text-slate-900">
+                {savingsRatio === null ? "—" : `${savingsRatio.toFixed(0)}%`}
+              </p>
+              <p className="mt-2 text-xs text-slate-500">
+                {savingsRatio === null ? "No income recorded this month." : "of this month's income saved."}
+              </p>
+            </>
+          )}
+        </Card>
+      </div>
+
+      {/* chart + breakdown (next steps) */}
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <Card title="Income vs Expenses" icon={<BarChart3 size={16} />} className="lg:col-span-2">
+            {monthly ? <IncomeExpenseChart data={monthly} /> : <Placeholder className="h-56 w-full" />}
+        </Card>
+        <Card title="Spending Breakdown" icon={<PieChart size={16} />}>
+            {data ? <SpendingBreakdown data={data.byCategory} /> : <Placeholder className="h-56 w-full" />}
+        </Card>
+    </div>
+
+      <TransactionModal
+        open={modalType !== null}
+        defaultType={modalType ?? "EXPENSE"}
+        onClose={() => setModalType(null)}
+        onSaved={() => {
+            refetch();
+            refetchMonthly();
+        }}
+      />
+    </div>
+  );
+}

@@ -4,7 +4,7 @@
 
 Trackr is a full-stack web app for tracking income and expenses. It shows where your money goes each month: your balance, burn rate, savings ratio, a six-month income vs expense trend, a spending breakdown by category, and how you are doing against your monthly budgets.
 
-**Live demo:** _add your deployed URL here_. Click **"Explore with a demo account"** on the login page to see it with six months of sample data. No sign-up needed.
+**Live demo:** [financ-tracker-bright.netlify.app](https://financ-tracker-bright.netlify.app). Click **"Explore the demo"** on the login page to see it with six months of sample data. No sign-up needed.
 
 ![Trackr dashboard](docs/dashboard.png)
 
@@ -27,7 +27,7 @@ Trackr is a full-stack web app for tracking income and expenses. It shows where 
 - **Categories:** each user has their own and can create them while adding a transaction. Rename them, or delete one by moving its transactions and recurring rules into another, which also merges duplicates. Names are unique per user, ignoring case.
 - **Currencies:** amounts are stored in naira and can be shown in USD, GBP, EUR, KES, GHS, ZAR or CAD at daily exchange rates. Amounts typed in forms, budgets and imported statements are in the chosen currency and converted back to naira when saved.
 - **Settings:** set your name for the dashboard greeting, switch between light, dark or system theme (also from the top bar), choose a currency, change your password, export all your data, or permanently delete your account and everything in it. The shared demo account can't change its password or be deleted.
-- **Look and feel:** Inter font, dark mode with no flash on load, toast notifications, keyboard-friendly dropdowns and dialogs, and a layout that works on phones. Animations respect the device's reduce-motion setting.
+- **Look and feel:** Inter font, dark mode with no flash on load, toast notifications, keyboard-friendly dropdowns and dialogs, and a layout that works on phones. Logging out asks for confirmation first. Animations respect the device's reduce-motion setting, and the app has its own icon for browser tabs and iPhone home screens.
 - **Data isolation:** every query is scoped to the signed-in user, so no one can read or change anyone else's data. Automated tests check this.
 
 ## Tech stack
@@ -150,11 +150,16 @@ npm run dev                     # http://localhost:5173
 
 ## Running tests
 
-The API tests send real HTTP requests through Express to a real Postgres database. They cover:
+The API tests (139) send real HTTP requests through Express to a real Postgres database. They cover:
 
 - sign-up and login
 - every transaction, category and summary endpoint, including validation
 - data isolation: one user can't see, edit or delete another user's data
+- budgets: the 80% and 100% thresholds, and that only the month's expenses count
+- categories: renaming, duplicate names ignoring case, and deleting by moving transactions and rules into another category
+- CSV import and export: escaping, formula protection, duplicate detection, the all-or-nothing import and the 1,000-row limit
+- accounts: setting a name, changing the password, deleting an account and everything in it, and the demo account's protections
+- exchange rates: caching, falling back to the last good rates, and outages (the rates service is faked)
 - recurring transactions: month-end and leap-year dates, catching up without duplicates (even with simultaneous requests), pause and resume, end dates, and edits that only change future occurrences
 
 The tests empty their database before each test, so they use a **separate** throwaway database, never the one in `DATABASE_URL`. If `TEST_DATABASE_URL` is missing, the same as `DATABASE_URL`, or points at a hosted Neon database, the tests refuse to run.
@@ -166,7 +171,7 @@ cd server
 npm test
 ```
 
-The client has unit tests too (`cd client && npm test`), for the statement readers. They check that the sample statement gives the same 15 transactions whether it's read from CSV, Excel or PDF.
+The client has 18 unit tests too (`cd client && npm test`), for the statement readers. They check that the sample statement gives the same 15 transactions whether it's read from CSV, Excel or PDF.
 
 GitHub Actions runs all of these on every push and pull request, with the API tests against a fresh Postgres container. It also type-checks and builds the server, and lints and builds the client.
 
@@ -178,6 +183,11 @@ GitHub Actions runs all of these on every push and pull request, with the API te
 - [x] Rename and delete categories
 - [x] Automated API tests and CI
 - [x] Dark mode, Settings page and a redesigned login
+- [x] Multiple currencies with daily exchange rates
+- [ ] Sign out other devices after a password change (needs server-side sessions)
+- [ ] Savings goals with a projected completion date
+- [ ] Installable phone app (PWA) that works offline
+- [ ] Spending insights: month-over-month changes in plain English
 
 ## License
 

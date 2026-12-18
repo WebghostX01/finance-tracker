@@ -1,5 +1,7 @@
 # Trackr: personal finance tracker
 
+[![CI](https://github.com/WebghostX01/finance-tracker/actions/workflows/ci.yml/badge.svg)](https://github.com/WebghostX01/finance-tracker/actions/workflows/ci.yml)
+
 Trackr is a full-stack web app for tracking income and expenses. It shows where your money goes each month: your balance, burn rate, savings ratio, a six-month income vs expense trend and a spending breakdown by category.
 
 **Live demo:** _add your deployed URL here_. Click **"Explore with a demo account"** on the login page to see it with six months of sample data. No sign-up needed.
@@ -19,7 +21,7 @@ Trackr is a full-stack web app for tracking income and expenses. It shows where 
   - six-month income vs expense chart
   - spending breakdown by category
 - **Categories:** each user has their own and can create them while adding a transaction.
-- **Data isolation:** every query is scoped to the signed-in user, so no one can read or change anyone else's data.
+- **Data isolation:** every query is scoped to the signed-in user, so no one can read or change anyone else's data. Automated tests check this.
 
 ## Tech stack
 
@@ -29,6 +31,7 @@ Trackr is a full-stack web app for tracking income and expenses. It shows where 
 | Backend  | Node.js, Express 5, TypeScript, Zod                                |
 | Database | PostgreSQL (Neon), Prisma ORM 7                                    |
 | Auth     | JWT (`jsonwebtoken`), `bcrypt`                                     |
+| Testing  | Vitest, Supertest, GitHub Actions                                  |
 
 ## Architecture
 
@@ -40,9 +43,11 @@ client/  React single-page app  ──HTTP + JSON──▶  server/  Express RES
 server/
   prisma/schema.prisma      data model: User, Category, Transaction
   prisma/seed.ts            creates the demo account
-  src/index.ts              app setup, CORS, routes
+  src/app.ts                app setup, CORS, routes
+  src/index.ts              starts the server
   src/middleware/auth.ts    checks the JWT and attaches userId to the request
   src/routes/               auth, categories, transactions, summary
+  tests/                    API tests (Vitest + Supertest)
 client/
   src/Pages/                Login, Dashboard, Transactions
   src/components/           cards, charts, transaction modal
@@ -108,6 +113,26 @@ npm run dev                     # http://localhost:5173
 | `npm start`     | Run the compiled API (production)                |
 | `npm run check` | Type-check without emitting                      |
 | `npm run seed`  | Reset the demo account and its sample data       |
+| `npm test`      | Run the API tests                                |
+
+## Running tests
+
+The API tests send real HTTP requests through Express to a real Postgres database. They cover:
+
+- sign-up and login
+- every transaction, category and summary endpoint, including validation
+- data isolation: one user can't see, edit or delete another user's data
+
+The tests empty their database before each test, so they use a **separate** throwaway database, never the one in `DATABASE_URL`. If `TEST_DATABASE_URL` is missing, the same as `DATABASE_URL`, or points at a hosted Neon database, the tests refuse to run.
+
+```bash
+docker compose up -d            # from the repo root: starts Postgres on port 5433
+cd server
+# add TEST_DATABASE_URL to .env (see .env.example), then:
+npm test
+```
+
+GitHub Actions runs the same tests on every push and pull request against a fresh Postgres container. It also type-checks and builds the server, and lints and builds the client.
 
 ## Roadmap
 
@@ -115,7 +140,7 @@ npm run dev                     # http://localhost:5173
 - [ ] CSV import (bank statements) and export
 - [ ] Recurring transactions (rent, salary, subscriptions)
 - [ ] Rename and delete categories
-- [ ] Automated API tests and CI
+- [x] Automated API tests and CI
 
 ## License
 

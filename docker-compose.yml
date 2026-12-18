@@ -1,0 +1,13 @@
+# Local Postgres for running the API tests: docker compose up -d
+# Data lives in memory (tmpfs) and disappears when the container stops.
+services:
+  test-db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: trackr_test
+    ports:
+      - "5433:5432"
+    tmpfs:
+      - /var/lib/postgresql/data

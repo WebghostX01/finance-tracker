@@ -6,12 +6,23 @@ type Props = {
   title: string;
   message: string;
   confirmLabel?: string;
+  busyLabel?: string;
+  tone?: "danger" | "neutral"; // red for deleting, dark for everything else
   onConfirm: () => Promise<void>; // handles its own errors; the dialog closes when it finishes
   onClose: () => void;
 };
 
-// A styled replacement for window.confirm, for destructive actions.
-export default function ConfirmDialog({ open, title, message, confirmLabel = "Delete", onConfirm, onClose }: Props) {
+// A styled replacement for window.confirm: deletes by default, or any other action with tone="neutral".
+export default function ConfirmDialog({
+  open,
+  title,
+  message,
+  confirmLabel = "Delete",
+  busyLabel = "Deleting...",
+  tone = "danger",
+  onConfirm,
+  onClose,
+}: Props) {
   const [busy, setBusy] = useState(false);
 
   async function confirm() {
@@ -39,9 +50,11 @@ export default function ConfirmDialog({ open, title, message, confirmLabel = "De
           type="button"
           onClick={confirm}
           disabled={busy}
-          className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-500 disabled:opacity-50"
+          className={`rounded-lg px-4 py-2 text-sm font-medium disabled:opacity-50 ${
+            tone === "danger" ? "bg-red-600 text-white hover:bg-red-500" : "bg-slate-900 text-inverse hover:bg-slate-800"
+          }`}
         >
-          {busy ? "Deleting..." : confirmLabel}
+          {busy ? busyLabel : confirmLabel}
         </button>
       </div>
     </Modal>

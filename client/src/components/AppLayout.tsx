@@ -2,6 +2,8 @@ import { useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { LayoutDashboard, ArrowLeftRight, LogOut, Menu, Repeat, Settings, Tags, Target, Wallet } from "lucide-react";
 import { useAuth } from "../context/useAuth";
+import { useToast } from "../context/useToast";
+import ConfirmDialog from "./ConfirmDialog";
 import { APP_NAME } from "../config";
 import ThemeToggle from "./ThemeToggle";
 
@@ -14,8 +16,8 @@ const links = [
   { to: "/settings", label: "Settings", icon: Settings, end: false },
 ];
 
-function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
-  const { user, logout } = useAuth();
+function SidebarContent({ onNavigate, onLogout }: { onNavigate?: () => void; onLogout: () => void }) {
+  const { user } = useAuth();
 
   return (
     <div className="flex h-full flex-col">
@@ -48,7 +50,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
       <div className="border-t border-slate-200 p-3">
         <p className="truncate px-3 pb-2 text-xs text-slate-500">{user?.email}</p>
         <button
-          onClick={logout}
+          onClick={onLogout}
           className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50"
         >
           <LogOut size={18} />
@@ -61,7 +63,15 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
 
 export default function AppLayout() {
   const [open, setOpen] = useState(false);
+  const [confirmingLogout, setConfirmingLogout] = useState(false);
+  const { logout } = useAuth();
+  const toast = useToast();
   const { pathname } = useLocation();
+
+  function askToLogOut() {
+    setOpen(false); // close the phone menu, so only the dialog is on screen
+    setConfirmingLogout(true);
+  }
   const title =
     pathname === "/import"
       ? "Import transactions"
@@ -71,7 +81,7 @@ export default function AppLayout() {
     <div className="min-h-screen bg-slate-50">
       {/* desktop sidebar */}
       <aside className="fixed inset-y-0 left-0 hidden w-60 border-r border-slate-200 bg-surface lg:block">
-        <SidebarContent />
+        <SidebarContent onLogout={askToLogOut} />
       </aside>
 
       {/* mobile drawer */}
@@ -79,7 +89,7 @@ export default function AppLayout() {
         <div className="fixed inset-0 z-40 lg:hidden">
           <div className="absolute inset-0 bg-black/50" onClick={() => setOpen(false)} />
           <aside className="absolute inset-y-0 left-0 w-64 bg-surface shadow-xl">
-            <SidebarContent onNavigate={() => setOpen(false)} />
+            <SidebarContent onNavigate={() => setOpen(false)} onLogout={askToLogOut} />
           </aside>
         </div>
       )}
@@ -103,6 +113,20 @@ export default function AppLayout() {
           <Outlet />
         </main>
       </div>
+
+      <ConfirmDialog
+        open={confirmingLogout}
+        title="Log out?"
+        message="You'll need to log in again to see your finances."
+        confirmLabel="Log out"
+        busyLabel="Logging out..."
+        tone="neutral"
+        onConfirm={async () => {
+          logout(); // the login page takes over
+          toast.success("You've been logged out");
+        }}
+        onClose={() => setConfirmingLogout(false)}
+      />
     </div>
   );
 }

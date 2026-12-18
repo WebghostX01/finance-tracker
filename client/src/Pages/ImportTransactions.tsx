@@ -1,8 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import axios from "axios";
-import Papa from "papaparse";
-import { ArrowLeft, CheckCircle2, FileUp } from "lucide-react";
+import { ArrowLeft, CheckCircle2, FileUp, Lock } from "lucide-react";
 import { api } from "../lib/api";
 import { formatMoney } from "../lib/format";
 import {
@@ -14,10 +13,12 @@ import {
   type ImportRow,
   type Mapping,
 } from "../lib/importMapping";
+import { PasswordRequiredError, readStatement, UnreadableFileError, type Statement } from "../lib/readStatement";
 
 const MAX_ROWS = 1000;
 const PREVIEW_LIMIT = 200;
-const SAMPLE_URL = "https://github.com/WebghostX01/finance-tracker/blob/main/docs/sample-bank-statement.csv";
+const SAMPLE_URL = "https://github.com/WebghostX01/finance-tracker/blob/main/docs/sample-bank-statement";
+const ACCEPT = ".csv,text/csv,.xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,.pdf,application/pdf";
 
 type RowStatus = "new" | "duplicate" | "error";
 type Report = {
@@ -91,7 +92,10 @@ function missingFields(m: Mapping): string[] {
 
 export default function ImportTransactions() {
   const [step, setStep] = useState<Step>("upload");
-  const [fileName, setFileName] = useState("");
+  const [file, setFile] = useState<File | null>(null);
+  const [statement, setStatement] = useState<Statement | null>(null);
+  const [passwordPrompt, setPasswordPrompt] = useState<{ incorrect: boolean } | null>(null);
+  const [password, setPassword] = useState("");
   const [headers, setHeaders] = useState<string[]>([]);
   const [records, setRecords] = useState<CsvRecord[]>([]);
   const [mapping, setMapping] = useState<Mapping | null>(null);
@@ -103,31 +107,39 @@ export default function ImportTransactions() {
 
   const update = (changes: Partial<Mapping>) => setMapping((m) => (m ? { ...m, ...changes } : m));
 
-  function handleFile(file: File | undefined) {
-    if (!file) return;
+  // read a CSV, Excel or PDF file (optionally with a PDF password or a chosen Excel sheet)
+  async function loadFile(chosen: File | undefined, options: { password?: string; sheet?: string } = {}) {
+    if (!chosen) return;
     setError("");
-    Papa.parse<CsvRecord>(file, {
-      header: true,
-      skipEmptyLines: "greedy",
-      transformHeader: (h) => h.replace(/^\uFEFF/, "").trim(),
-      complete: (result) => {
-        const fields = (result.meta.fields ?? []).filter(Boolean);
-        if (fields.length < 2 || result.data.length === 0) {
-          setError("That file doesn't look like a CSV with a header row and at least one transaction.");
-          return;
-        }
-        if (result.data.length > MAX_ROWS) {
-          setError(`That file has ${result.data.length} rows. Split it into files of at most ${MAX_ROWS} rows.`);
-          return;
-        }
-        setFileName(file.name);
-        setHeaders(fields);
-        setRecords(result.data);
-        setMapping(guessMapping(fields, result.data.slice(0, 20)));
-        setStep("map");
-      },
-      error: () => setError("Could not read that file."),
-    });
+    setBusy(true);
+    try {
+      const result = await readStatement(chosen, options);
+      if (result.headers.length < 2 || result.records.length === 0) {
+        setError("Couldn't find a header row (with a date and an amount column) and at least one transaction in that file.");
+        return;
+      }
+      if (result.records.length > MAX_ROWS) {
+        setError(`That file has ${result.records.length} rows. Split it into files of at most ${MAX_ROWS} rows.`);
+        return;
+      }
+      setFile(chosen);
+      setStatement(result);
+      setPasswordPrompt(null);
+      setPassword("");
+      setHeaders(result.headers);
+      setRecords(result.records);
+      setMapping(guessMapping(result.headers, result.records.slice(0, 20)));
+      setStep("map");
+    } catch (err) {
+      if (err instanceof PasswordRequiredError) {
+        setFile(chosen);
+        setPasswordPrompt({ incorrect: err.incorrect });
+      } else {
+        setError(err instanceof UnreadableFileError ? err.message : "Could not read that file.");
+      }
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function preview() {
@@ -169,12 +181,14 @@ export default function ImportTransactions() {
     setStep("upload");
     setReport(null);
     setRows([]);
+    setPasswordPrompt(null);
+    setPassword("");
     setError("");
   }
 
   const missing = mapping ? missingFields(mapping) : [];
   const visible = rows
-    .map((row, i) => ({ row, line: i + 2, result: report?.rows[i] })) // line 1 is the header
+    .map((row, i) => ({ row, number: i + 1, result: report?.rows[i] }))
     .filter((r) => filter === "all" || r.result?.status === filter);
 
   return (
@@ -185,45 +199,121 @@ export default function ImportTransactions() {
         </Link>
         <h1 className="mt-2 text-2xl font-semibold text-slate-900">Import transactions</h1>
         <p className="mt-1 text-sm text-slate-500">
-          Upload a CSV from your bank or a Trackr export. You'll check everything before it's saved.
+          Upload a bank statement (CSV, Excel or PDF) or a Trackr export. It's read in your browser, and you'll
+          check everything before it's saved.
         </p>
       </div>
 
       {error && <p className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
 
       {/* 1. upload */}
-      {step === "upload" && (
+      {step === "upload" && !passwordPrompt && (
         <div className="rounded-xl border border-slate-200 bg-white p-6">
           <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-slate-300 px-6 py-12 text-center hover:border-blue-400 hover:bg-slate-50">
             <FileUp size={28} className="text-slate-400" />
-            <span className="font-medium text-slate-800">Choose a CSV file</span>
-            <span className="text-sm text-slate-500">Up to {MAX_ROWS} rows. The first line must be the column headers.</span>
+            <span className="font-medium text-slate-800">{busy ? "Reading file..." : "Choose a CSV, Excel or PDF file"}</span>
+            <span className="text-sm text-slate-500">
+              Up to {MAX_ROWS} transactions. Account details above the table are skipped automatically.
+            </span>
             <input
               type="file"
-              accept=".csv,text/csv"
+              accept={ACCEPT}
+              disabled={busy}
               className="sr-only"
               onChange={(e) => {
-                handleFile(e.target.files?.[0]);
+                loadFile(e.target.files?.[0]);
                 e.target.value = ""; // allow choosing the same file again
               }}
             />
           </label>
           <p className="mt-4 text-sm text-slate-500">
-            No file to hand?{" "}
-            <a href={SAMPLE_URL} target="_blank" rel="noreferrer" className="font-medium text-blue-600 hover:underline">
-              Download a sample bank statement
-            </a>{" "}
-            and try it.
+            No file to hand? Try a sample bank statement as{" "}
+            {(["csv", "xlsx", "pdf"] as const).map((ext, i) => (
+              <span key={ext}>
+                {i > 0 && (i === 2 ? " or " : ", ")}
+                <a href={`${SAMPLE_URL}.${ext}`} target="_blank" rel="noreferrer" className="font-medium text-blue-600 hover:underline">
+                  {ext === "xlsx" ? "Excel" : ext.toUpperCase()}
+                </a>
+              </span>
+            ))}
+            .
           </p>
         </div>
+      )}
+
+      {/* 1b. password-protected PDF */}
+      {step === "upload" && passwordPrompt && file && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            loadFile(file, { password });
+          }}
+          className="space-y-4 rounded-xl border border-slate-200 bg-white p-6"
+        >
+          <div className="flex items-start gap-3">
+            <Lock size={20} className="mt-0.5 shrink-0 text-slate-500" />
+            <div>
+              <p className="font-medium text-slate-900">{file.name} is password-protected</p>
+              <p className="mt-1 text-sm text-slate-500">
+                Banks usually send the password in the email with the statement. It's only used to open the file here
+                in your browser.
+              </p>
+            </div>
+          </div>
+          <label className="block text-sm">
+            <span className="font-medium text-slate-700">PDF password</span>
+            <input
+              type="password"
+              autoFocus
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className={`${selectClass} mt-1 max-w-xs`}
+            />
+          </label>
+          {passwordPrompt.incorrect && <p className="text-sm text-red-600">That password is incorrect. Try again.</p>}
+          <div className="flex gap-3">
+            <button type="button" onClick={startOver} className={secondaryButton}>
+              Choose another file
+            </button>
+            <button type="submit" disabled={busy || !password} className={primaryButton}>
+              {busy ? "Opening..." : "Open PDF"}
+            </button>
+          </div>
+        </form>
       )}
 
       {/* 2. map columns */}
       {step === "map" && mapping && (
         <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-6">
           <p className="text-sm text-slate-600">
-            <strong>{fileName}</strong>: {records.length} rows. We've guessed which column is which; check and adjust.
+            <strong>{file?.name}</strong>: {records.length} rows. We've guessed which column is which; check and adjust.
           </p>
+
+          {statement?.kind === "pdf" && (
+            <p className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800">
+              PDF reading is best effort: every bank lays out its statement differently. Compare the preview with your
+              statement before importing. If rows are missing or columns look wrong, download the statement as CSV or
+              Excel instead.
+            </p>
+          )}
+
+          {statement && statement.sheetNames.length > 1 && file && (
+            <Field label="Sheet">
+              <select
+                value={statement.sheet}
+                disabled={busy}
+                onChange={(e) => loadFile(file, { sheet: e.target.value })}
+                className={`${selectClass} max-w-xs`}
+              >
+                {statement.sheetNames.map((name) => (
+                  <option key={name} value={name}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          )}
 
           <div className="overflow-x-auto rounded-lg border border-slate-200">
             <table className="w-full text-left text-xs">
@@ -397,7 +487,7 @@ export default function ImportTransactions() {
             <table className="w-full text-left text-sm">
               <thead className="bg-slate-50 text-xs text-slate-500">
                 <tr>
-                  <th className="px-3 py-2 font-medium">Line</th>
+                  <th className="px-3 py-2 font-medium">Row</th>
                   <th className="px-3 py-2 font-medium">Date</th>
                   <th className="px-3 py-2 font-medium">Description</th>
                   <th className="px-3 py-2 font-medium">Category</th>
@@ -406,9 +496,9 @@ export default function ImportTransactions() {
                 </tr>
               </thead>
               <tbody>
-                {visible.slice(0, PREVIEW_LIMIT).map(({ row, line, result }) => (
-                  <tr key={line} className="border-t border-slate-100">
-                    <td className="px-3 py-2 text-slate-400">{line}</td>
+                {visible.slice(0, PREVIEW_LIMIT).map(({ row, number, result }) => (
+                  <tr key={number} className="border-t border-slate-100">
+                    <td className="px-3 py-2 text-slate-400">{number}</td>
                     <td className="whitespace-nowrap px-3 py-2 text-slate-700">{row.date || "—"}</td>
                     <td className="max-w-64 truncate px-3 py-2 text-slate-700">{row.note || "—"}</td>
                     <td className="whitespace-nowrap px-3 py-2 text-slate-700">{row.category}</td>
@@ -422,10 +512,7 @@ export default function ImportTransactions() {
                     <td className="px-3 py-2">
                       {result && (
                         <span className={`inline-block rounded px-2 py-0.5 text-xs font-medium ${statusStyle[result.status]}`}>
-                          {result.status === "new"
-                            ? "New"
-                            : // the server counts data rows; the table shows file lines (header = line 1)
-                              result.message?.replace(/Same as row (\d+)/, (_, n) => `Same as line ${Number(n) + 1}`)}
+                          {result.status === "new" ? "New" : result.message}
                         </span>
                       )}
                     </td>

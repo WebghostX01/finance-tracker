@@ -27,6 +27,18 @@ export type ImportRow = {
 
 export type CsvRecord = Record<string, string>;
 
+const DATE_HEADER = /date/i;
+const AMOUNT_HEADER = /amount|debit|credit|withdrawal|deposit|money in|money out|paid in|paid out|value|lodgement/i;
+
+// A header row names a date column and at least one money column. Bank statements often have
+// account details above the table, so readers use this to find where the table really starts.
+export function isHeaderRow(cells: string[]): boolean {
+  const texts = cells.map((c) => String(c ?? "").trim()).filter(Boolean);
+  // short labels only: a sentence that happens to contain "date" isn't a header
+  const labels = texts.filter((t) => t.length <= 30);
+  return labels.some((t) => DATE_HEADER.test(t)) && labels.some((t) => AMOUNT_HEADER.test(t) && !DATE_HEADER.test(t));
+}
+
 const find = (headers: string[], pattern: RegExp) => headers.find((h) => pattern.test(h.toLowerCase())) ?? "";
 
 export function guessMapping(headers: string[], sample: CsvRecord[]): Mapping {

@@ -21,7 +21,7 @@ Trackr is a full-stack web app for tracking income and expenses. It shows where 
   - six-month income vs expense chart
   - spending breakdown by category
 - **Budgets:** set a monthly spending limit per category and track it with progress bars. A bar turns amber at 80% and red at 100%, and the dashboard warns you when a category goes over budget.
-- **CSV import:** upload a bank statement and map its columns (dates in any common format, separate debit and credit columns or one signed amount). A preview flags duplicates and invalid rows before anything is saved. Try it with the [sample bank statement](docs/sample-bank-statement.csv).
+- **Statement import (CSV, Excel, PDF):** upload a bank statement and map its columns (dates in any common format, separate debit and credit columns or one signed amount). Account details above the table are skipped automatically, password-protected PDFs can be unlocked, and a preview flags duplicates and invalid rows before anything is saved. The file is read in the browser and never uploaded. Try it with the sample statement as [CSV](docs/sample-bank-statement.csv), [Excel](docs/sample-bank-statement.xlsx) or [PDF](docs/sample-bank-statement.pdf).
 - **CSV export:** download the transactions you are viewing, ready for Excel or Google Sheets.
 - **Categories:** each user has their own and can create them while adding a transaction.
 - **Data isolation:** every query is scoped to the signed-in user, so no one can read or change anyone else's data. Automated tests check this.
@@ -34,6 +34,7 @@ Trackr is a full-stack web app for tracking income and expenses. It shows where 
 | Backend  | Node.js, Express 5, TypeScript, Zod                                |
 | Database | PostgreSQL (Neon), Prisma ORM 7                                    |
 | Auth     | JWT (`jsonwebtoken`), `bcrypt`                                     |
+| Import   | PapaParse (CSV), SheetJS (Excel), pdf.js (PDF)                     |
 | Testing  | Vitest, Supertest, GitHub Actions                                  |
 
 ## Architecture
@@ -56,7 +57,9 @@ client/
   src/components/           cards, charts, transaction modal
   src/hooks/                useApiGet, useSummary, useMonthly (data fetching)
   src/lib/api.ts            axios instance that attaches the token
-  src/lib/importMapping.ts  guesses CSV columns, parses bank dates and amounts
+  src/lib/readStatement.ts  reads CSV / Excel / PDF into rows, finds the header row
+  src/lib/pdfTable.ts       rebuilds a statement table from positioned PDF text
+  src/lib/importMapping.ts  guesses columns, parses bank dates and amounts
 ```
 
 ### API
@@ -88,6 +91,8 @@ Every route except `/auth/*` and `/health` requires an `Authorization: Bearer <t
 - **Totals are calculated in the database** with `groupBy` and `_sum`. The server doesn't load every transaction into memory to add them up.
 - **An index on `(userId, date)`** matches the main query pattern: one user's transactions for a date range.
 - **Imports are previewed by the server, then saved all at once.** The preview is the same endpoint with `dryRun: true`, so validation and duplicate detection live in one tested place. The real import runs in a single database transaction: it saves every row or none.
+- **Statements are parsed in the browser, not on the server.** Bank statements are sensitive, so the raw file never leaves the device: CSV, Excel and PDF are all turned into the same rows client-side, and only the mapped transactions are sent. The server stays format-agnostic, and the large Excel and PDF libraries are loaded only when such a file is picked.
+- **PDF tables are rebuilt from text positions.** A PDF has no table inside it, only text placed at x/y coordinates. Trackr groups text into lines, finds the header line, assigns each piece to the column whose header sits above it, and joins wrapped descriptions onto their row. It works for text-based statements; scanned (image) PDFs are detected and the user is asked for a CSV or Excel file instead.
 - **Exports are safe to open in Excel.** Cells starting with `=`, `+`, `-` or `@` are prefixed with `'`, so a note like `=HYPERLINK(...)` can't run as a formula (CSV injection).
 - **A budget is a nullable column on `Category`, not a separate table.** Each category has at most one monthly limit, so a column is the simplest correct model. Spending against it is calculated when requested, never stored, so it can't go stale.
 
@@ -124,7 +129,7 @@ npm run dev                     # http://localhost:5173
 | `npm start`     | Run the compiled API (production)                |
 | `npm run check` | Type-check without emitting                      |
 | `npm run seed`  | Reset the demo account and its sample data       |
-| `npm test`      | Run the API tests                                |
+| `npm test`      | Run the API tests (in `client/`: the statement-reading unit tests) |
 
 ## Running tests
 
@@ -143,12 +148,14 @@ cd server
 npm test
 ```
 
-GitHub Actions runs the same tests on every push and pull request against a fresh Postgres container. It also type-checks and builds the server, and lints and builds the client.
+The client has unit tests too (`cd client && npm test`), for the statement readers. They check that the sample statement gives the same 15 transactions whether it's read from CSV, Excel or PDF.
+
+GitHub Actions runs all of these on every push and pull request, with the API tests against a fresh Postgres container. It also type-checks and builds the server, and lints and builds the client.
 
 ## Roadmap
 
 - [x] Monthly budgets per category with progress and alerts
-- [x] CSV import (bank statements) and export
+- [x] Statement import (CSV, Excel, PDF) and CSV export
 - [ ] Recurring transactions (rent, salary, subscriptions)
 - [ ] Rename and delete categories
 - [x] Automated API tests and CI

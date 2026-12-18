@@ -1,5 +1,102 @@
 @import "tailwindcss";
 
+/* dark: utilities apply when <html> has the "dark" class (set by ThemeProvider) */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+
+  /* semantic colours: card backgrounds, and text on the strong (slate-900) buttons */
+  --color-surface: #fff;
+  --color-inverse: #fff;
+
+  --animate-toast-in: toast-in 200ms ease-out;
+  @keyframes toast-in {
+    from {
+      opacity: 0;
+      transform: translateY(0.5rem) scale(0.97);
+    }
+  }
+}
+
+/* Dark mode swaps the colour variables rather than adding dark: classes everywhere:
+   the grey scale is reversed (slate-50 is the page, slate-900 is headings), and the soft
+   status tints (red/green/amber/blue 50-200 backgrounds and 700-800 text) become dark-friendly. */
+.dark {
+  color-scheme: dark; /* native date pickers, select popups and scrollbars go dark too */
+
+  --color-surface: oklch(20.5% 0.03 265);
+  --color-inverse: oklch(17% 0.03 265);
+
+  --color-slate-50: oklch(15.5% 0.028 265);
+  --color-slate-100: oklch(25.5% 0.032 263);
+  --color-slate-200: oklch(29.5% 0.032 261);
+  --color-slate-300: oklch(38% 0.032 259);
+  --color-slate-400: oklch(58% 0.032 257);
+  --color-slate-500: oklch(68% 0.028 257);
+  --color-slate-600: oklch(76% 0.024 256);
+  --color-slate-700: oklch(84% 0.018 255);
+  --color-slate-800: oklch(90% 0.013 255);
+  --color-slate-900: oklch(95% 0.007 250);
+  --color-slate-950: oklch(98% 0.003 248);
+
+  --color-red-50: oklch(26% 0.07 22);
+  --color-red-100: oklch(30% 0.08 22);
+  --color-red-200: oklch(38% 0.1 22);
+  --color-red-700: oklch(78% 0.13 22);
+  --color-red-800: oklch(85% 0.09 22);
+
+  --color-green-50: oklch(26% 0.05 152);
+  --color-green-100: oklch(30% 0.06 152);
+  --color-green-700: oklch(80% 0.14 152);
+
+  --color-amber-50: oklch(27% 0.05 75);
+  --color-amber-200: oklch(40% 0.08 75);
+  --color-amber-700: oklch(83% 0.13 80);
+  --color-amber-800: oklch(88% 0.1 80);
+
+  --color-blue-50: oklch(27% 0.06 262);
+  --color-blue-600: oklch(64% 0.19 262); /* links stay readable on dark cards */
+}
+
+@layer base {
+  html {
+    font-feature-settings: "cv11"; /* Inter's single-storey a, a little friendlier */
+  }
+
+  body {
+    @apply bg-slate-50 text-slate-900 antialiased;
+    font-variant-numeric: tabular-nums; /* amounts line up in lists: every digit is the same width */
+  }
+
+  /* Tailwind 4 no longer gives buttons a pointer cursor */
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="option"],
+  select:not(:disabled),
+  input[type="file"]:not(:disabled) {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+}
+
+/* chart colours follow the theme (CSS beats the SVG attributes Recharts sets) */
+.recharts-cartesian-grid line {
+  stroke: var(--color-slate-200);
+}
+.recharts-cartesian-axis-tick-value {
+  fill: var(--color-slate-500);
+}
+.recharts-tooltip-cursor {
+  fill: var(--color-slate-100);
+}
+.recharts-legend-item-text {
+  color: var(--color-slate-600) !important;
+}
+
 /* Phones (iPhones especially) zoom the page in when a form field with text under 16px gets focus,
    and don't zoom back out. Use 16px on small screens; desktop keeps the smaller text. */
 @media (max-width: 639px) {
@@ -7,5 +104,16 @@
   select,
   textarea {
     font-size: 16px;
+  }
+}
+
+/* no sliding or fading for people who've asked their device to reduce motion */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }

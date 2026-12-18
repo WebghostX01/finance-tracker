@@ -30,11 +30,11 @@ type Report = {
 type Step = "upload" | "map" | "preview" | "done";
 
 const selectClass =
-  "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-blue-500";
+  "w-full rounded-lg border border-slate-300 bg-surface px-3 py-2 text-sm outline-none focus:border-blue-500";
 const primaryButton =
-  "rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-40";
+  "rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-inverse hover:bg-slate-800 disabled:opacity-40";
 const secondaryButton =
-  "rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50";
+  "rounded-lg border border-slate-300 bg-surface px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50";
 
 const statusStyle: Record<RowStatus, string> = {
   new: "bg-green-50 text-green-700",
@@ -208,7 +208,7 @@ export default function ImportTransactions() {
 
       {/* 1. upload */}
       {step === "upload" && !passwordPrompt && (
-        <div className="rounded-xl border border-slate-200 bg-white p-6">
+        <div className="rounded-xl border border-slate-200 bg-surface p-6">
           <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-slate-300 px-6 py-12 text-center hover:border-blue-400 hover:bg-slate-50">
             <FileUp size={28} className="text-slate-400" />
             <span className="font-medium text-slate-800">{busy ? "Reading file..." : "Choose a CSV, Excel or PDF file"}</span>
@@ -248,7 +248,7 @@ export default function ImportTransactions() {
             e.preventDefault();
             loadFile(file, { password });
           }}
-          className="space-y-4 rounded-xl border border-slate-200 bg-white p-6"
+          className="space-y-4 rounded-xl border border-slate-200 bg-surface p-6"
         >
           <div className="flex items-start gap-3">
             <Lock size={20} className="mt-0.5 shrink-0 text-slate-500" />
@@ -285,7 +285,7 @@ export default function ImportTransactions() {
 
       {/* 2. map columns */}
       {step === "map" && mapping && (
-        <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-6">
+        <div className="space-y-4 rounded-xl border border-slate-200 bg-surface p-6">
           <p className="text-sm text-slate-600">
             <strong>{file?.name}</strong>: {records.length} rows. We've guessed which column is which; check and adjust.
           </p>
@@ -370,7 +370,7 @@ export default function ImportTransactions() {
                 <label
                   key={mode}
                   className={`cursor-pointer rounded-lg border px-3 py-2 text-sm ${
-                    mapping.amountMode === mode ? "border-slate-900 bg-slate-900 text-white" : "border-slate-300 text-slate-700"
+                    mapping.amountMode === mode ? "border-slate-900 bg-slate-900 text-inverse" : "border-slate-300 text-slate-700"
                   }`}
                 >
                   <input
@@ -455,7 +455,7 @@ export default function ImportTransactions() {
 
       {/* 3. preview */}
       {step === "preview" && report && (
-        <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-6">
+        <div className="space-y-4 rounded-xl border border-slate-200 bg-surface p-6">
           <div className="flex flex-wrap gap-2">
             {(["all", "new", "duplicate", "error"] as const).map((f) => (
               <button
@@ -463,7 +463,7 @@ export default function ImportTransactions() {
                 type="button"
                 onClick={() => setFilter(f)}
                 className={`rounded-full px-3 py-1 text-sm font-medium ${
-                  filter === f ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                  filter === f ? "bg-slate-900 text-inverse" : "bg-slate-100 text-slate-600 hover:bg-slate-200"
                 }`}
               >
                 {f === "all"
@@ -546,7 +546,7 @@ export default function ImportTransactions() {
 
       {/* 4. done */}
       {step === "done" && report && (
-        <div className="rounded-xl border border-slate-200 bg-white p-8 text-center">
+        <div className="rounded-xl border border-slate-200 bg-surface p-8 text-center">
           <CheckCircle2 size={36} className="mx-auto text-green-600" />
           <p className="mt-3 text-lg font-semibold text-slate-900">
             Imported {report.created} transaction{report.created === 1 ? "" : "s"}

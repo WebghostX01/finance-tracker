@@ -38,7 +38,7 @@ export default function Login() {
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4">
-      <form onSubmit={handleSubmit} className="w-full max-w-sm space-y-4 rounded-xl bg-white p-8 shadow">
+      <form onSubmit={handleSubmit} className="w-full max-w-sm space-y-4 rounded-xl bg-surface p-8 shadow">
         <h1 className="text-2xl font-semibold text-slate-900">
           {mode === "login" ? "Welcome back" : "Create your account"}
         </h1>

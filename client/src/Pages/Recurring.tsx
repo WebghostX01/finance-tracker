@@ -4,6 +4,8 @@ import { api } from "../lib/api";
 import { formatMoney } from "../lib/format";
 import { useApiGet } from "../hooks/useApiGet";
 import RecurringModal from "../components/RecurringModal";
+import ConfirmDialog from "../components/ConfirmDialog";
+import { useToast } from "../context/useToast";
 import type { RecurringRule, RecurringStatus } from "../types";
 
 function formatDate(iso: string) {
@@ -45,34 +47,36 @@ type ModalState = { open: boolean; rule: RecurringRule | null };
 
 export default function Recurring() {
   const [modal, setModal] = useState<ModalState>({ open: false, rule: null });
-  const [actionError, setActionError] = useState("");
+  const toast = useToast();
+  const [toDelete, setToDelete] = useState<{ open: boolean; rule: RecurringRule | null }>({ open: false, rule: null });
   const [busyId, setBusyId] = useState<number | null>(null);
   const list = useApiGet<RecurringRule[]>("/recurring", {}, "Could not load your recurring transactions.");
   const rules = list.data ?? [];
-  const error = actionError || list.error;
+  const error = list.error;
+  const ruleName = (rule: RecurringRule) => rule.note || rule.category.name;
 
   async function togglePaused(rule: RecurringRule) {
     setBusyId(rule.id);
     try {
       await api.patch(`/recurring/${rule.id}`, { paused: !rule.paused });
-      setActionError("");
+      toast.success(rule.paused ? `${ruleName(rule)} resumed from today` : `${ruleName(rule)} paused`);
       list.refetch();
     } catch {
-      setActionError(`Could not ${rule.paused ? "resume" : "pause"} the recurring transaction.`);
+      toast.error(`Could not ${rule.paused ? "resume" : "pause"} the recurring transaction.`);
     } finally {
       setBusyId(null);
     }
   }
 
-  async function handleDelete(rule: RecurringRule) {
-    const label = rule.note || rule.category.name;
-    if (!window.confirm(`Delete "${label}"? It stops repeating; transactions it already added are kept.`)) return;
+  async function deleteRule() {
+    const rule = toDelete.rule;
+    if (!rule) return;
     try {
       await api.delete(`/recurring/${rule.id}`);
-      setActionError("");
+      toast.success(`${ruleName(rule)} deleted`);
       list.refetch();
     } catch {
-      setActionError("Could not delete the recurring transaction.");
+      toast.error("Could not delete the recurring transaction.");
     }
   }
 
@@ -87,7 +91,7 @@ export default function Recurring() {
         </div>
         <button
           onClick={() => setModal({ open: true, rule: null })}
-          className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+          className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-inverse hover:bg-slate-800"
         >
           <Plus size={16} /> Add recurring
         </button>
@@ -95,7 +99,7 @@ export default function Recurring() {
 
       {error && <p className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
 
-      <div className="rounded-xl border border-slate-200 bg-white">
+      <div className="rounded-xl border border-slate-200 bg-surface">
         {list.loading && rules.length === 0 ? (
           <div className="space-y-3 p-4">
             {[1, 2, 3].map((n) => (
@@ -156,7 +160,7 @@ export default function Recurring() {
                     </button>
                   )}
                   <button
-                    onClick={() => handleDelete(rule)}
+                    onClick={() => setToDelete({ open: true, rule })}
                     className="rounded-lg p-2 text-slate-500 hover:bg-red-50 hover:text-red-600"
                     aria-label="Delete"
                   >
@@ -168,6 +172,14 @@ export default function Recurring() {
           </ul>
         )}
       </div>
+
+      <ConfirmDialog
+        open={toDelete.open}
+        title={toDelete.rule ? `Delete ${ruleName(toDelete.rule)}?` : "Delete recurring transaction?"}
+        message="It stops repeating. Transactions it already added are kept."
+        onConfirm={deleteRule}
+        onClose={() => setToDelete((d) => ({ ...d, open: false }))}
+      />
 
       <RecurringModal
         open={modal.open}

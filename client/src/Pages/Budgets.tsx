@@ -3,6 +3,7 @@ import axios from "axios";
 import { api } from "../lib/api";
 import { useApiGet } from "../hooks/useApiGet";
 import BudgetProgress from "../components/BudgetProgress";
+import { useToast } from "../context/useToast";
 import type { Budget, BudgetsResponse, Category } from "../types";
 
 const inputClass =
@@ -17,12 +18,14 @@ function BudgetRow({ category, budget, onSaved }: { category: Category; budget?:
   const [value, setValue] = useState(current);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const toast = useToast();
 
   async function save(monthlyBudget: number | null) {
     setSaving(true);
     setError("");
     try {
       await api.patch(`/categories/${category.id}`, { monthlyBudget });
+      toast.success(monthlyBudget === null ? `Budget removed from ${category.name}` : `Budget saved for ${category.name}`);
       onSaved();
     } catch (err) {
       setError(errorMessage(err));
@@ -57,7 +60,7 @@ function BudgetRow({ category, budget, onSaved }: { category: Category; budget?:
         <button
           type="submit"
           disabled={saving || value === current}
-          className="rounded-lg bg-slate-900 px-3 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-40"
+          className="rounded-lg bg-slate-900 px-3 py-2 text-sm font-medium text-inverse hover:bg-slate-800 disabled:opacity-40"
         >
           {saving ? "Saving..." : "Save"}
         </button>
@@ -111,7 +114,7 @@ export default function Budgets() {
 
       {error && <p className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
 
-      <div className="rounded-xl border border-slate-200 bg-white">
+      <div className="rounded-xl border border-slate-200 bg-surface">
         {!categories.data ? (
           <div className="space-y-3 p-4">
             {[1, 2, 3].map((n) => (

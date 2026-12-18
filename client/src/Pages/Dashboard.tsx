@@ -72,10 +72,10 @@ export default function Dashboard() {
           <p className="mt-1 text-sm text-slate-500">Here's your overview for {monthLabel}.</p>
         </div>
         <div className="flex gap-2">
-          <button onClick={() => setModalType("EXPENSE")} className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800">
+          <button onClick={() => setModalType("EXPENSE")} className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-inverse hover:bg-slate-800">
             <Plus size={16} /> Add Expense
           </button>
-          <button onClick={() => setModalType("INCOME")} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
+          <button onClick={() => setModalType("INCOME")} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-surface px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
             <Plus size={16} /> Add Income
           </button>
         </div>

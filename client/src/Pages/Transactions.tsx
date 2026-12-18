@@ -4,16 +4,19 @@ import { Download, Pencil, Plus, Repeat, Trash2, Upload } from "lucide-react";
 import { api } from "../lib/api";
 import { formatMoney } from "../lib/format";
 import TransactionModal from "../components/TransactionsModal";
+import ConfirmDialog from "../components/ConfirmDialog";
+import Select from "../components/Select";
+import { useToast } from "../context/useToast";
 import { useApiGet } from "../hooks/useApiGet";
 import type { Category, Transaction, TransactionType } from "../types";
 
 type ModalState = { open: boolean; type: TransactionType; transaction: Transaction | null };
 
 const secondaryButton =
-  "inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50";
+  "inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-surface px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50";
 
 const filterClass =
-  "rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-blue-500";
+  "rounded-lg border border-slate-300 bg-surface px-3 py-2 text-sm outline-none focus:border-blue-500";
 
 function formatDate(iso: string) {
   return new Date(iso).toLocaleDateString("en-GB", {
@@ -27,7 +30,11 @@ function formatDate(iso: string) {
 export default function Transactions() {
   const [month, setMonth] = useState(new Date().toISOString().slice(0, 7));
   const [categoryId, setCategoryId] = useState("");
-  const [actionError, setActionError] = useState("");
+  const toast = useToast();
+  const [toDelete, setToDelete] = useState<{ open: boolean; transaction: Transaction | null }>({
+    open: false,
+    transaction: null,
+  });
   const [exporting, setExporting] = useState(false);
   const [modal, setModal] = useState<ModalState>({ open: false, type: "EXPENSE", transaction: null });
 
@@ -38,7 +45,7 @@ export default function Transactions() {
     "Could not load your transactions."
   );
   const transactions = list.data ?? [];
-  const error = actionError || list.error;
+  const error = list.error;
 
   // after a save or delete: the list may have changed, and a new category may have been created
   function reload() {
@@ -46,15 +53,18 @@ export default function Transactions() {
     refetchCategories();
   }
 
-  async function handleDelete(t: Transaction) {
-    const label = `${t.type === "INCOME" ? "income" : "expense"} of ${formatMoney(Number(t.amount))}`;
-    if (!window.confirm(`Delete this ${label}?`)) return;
+  const describe = (t: Transaction) =>
+    `${t.type === "INCOME" ? "income" : "expense"} of ${formatMoney(Number(t.amount))}`;
+
+  async function deleteTransaction() {
+    const t = toDelete.transaction;
+    if (!t) return;
     try {
       await api.delete(`/transactions/${t.id}`);
-      setActionError("");
+      toast.success(`Deleted the ${describe(t)}`);
       reload();
     } catch {
-      setActionError("Could not delete the transaction.");
+      toast.error("Could not delete the transaction.");
     }
   }
 
@@ -72,9 +82,9 @@ export default function Transactions() {
       link.download = `trackr-transactions-${month || "all"}.csv`;
       link.click();
       URL.revokeObjectURL(url);
-      setActionError("");
+      toast.success("Export downloaded");
     } catch {
-      setActionError("Could not export your transactions.");
+      toast.error("Could not export your transactions.");
     } finally {
       setExporting(false);
     }
@@ -96,7 +106,7 @@ export default function Transactions() {
           </button>
           <button
             onClick={() => setModal({ open: true, type: "EXPENSE", transaction: null })}
-            className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+            className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-inverse hover:bg-slate-800"
           >
             <Plus size={16} /> Add transaction
           </button>
@@ -104,16 +114,24 @@ export default function Transactions() {
       </div>
 
       {/* filters */}
-      <div className="flex flex-wrap gap-3">
-        <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} className={filterClass} />
-        <select value={categoryId} onChange={(e) => setCategoryId(e.target.value)} className={filterClass}>
-          <option value="">All categories</option>
-          {(categories ?? []).map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </select>
+      <div className="flex flex-wrap items-center gap-3">
+        <input
+          type="month"
+          aria-label="Month"
+          value={month}
+          onChange={(e) => setMonth(e.target.value)}
+          className={filterClass}
+        />
+        <Select
+          ariaLabel="Category"
+          className="w-full sm:w-52"
+          value={categoryId}
+          onChange={setCategoryId}
+          options={[
+            { value: "", label: "All categories" },
+            ...(categories ?? []).map((c) => ({ value: String(c.id), label: c.name })),
+          ]}
+        />
         {month && (
           <button onClick={() => setMonth("")} className="text-sm text-slate-500 hover:underline">
             Show all months
@@ -124,7 +142,7 @@ export default function Transactions() {
       {error && <p className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
 
       {/* list */}
-      <div className="rounded-xl border border-slate-200 bg-white">
+      <div className="rounded-xl border border-slate-200 bg-surface">
         {list.loading && transactions.length === 0 ? (
           <div className="space-y-3 p-4">
             {[1, 2, 3].map((n) => (
@@ -171,7 +189,7 @@ export default function Transactions() {
                     <Pencil size={16} />
                   </button>
                   <button
-                    onClick={() => handleDelete(t)}
+                    onClick={() => setToDelete({ open: true, transaction: t })}
                     className="rounded-lg p-2 text-slate-500 hover:bg-red-50 hover:text-red-600"
                     aria-label="Delete"
                   >
@@ -183,6 +201,14 @@ export default function Transactions() {
           </ul>
         )}
       </div>
+
+      <ConfirmDialog
+        open={toDelete.open}
+        title="Delete transaction?"
+        message={toDelete.transaction ? `This ${describe(toDelete.transaction)} will be removed for good.` : ""}
+        onConfirm={deleteTransaction}
+        onClose={() => setToDelete((d) => ({ ...d, open: false }))}
+      />
 
       <TransactionModal
         open={modal.open}

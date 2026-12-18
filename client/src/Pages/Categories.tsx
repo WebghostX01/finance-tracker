@@ -3,6 +3,7 @@ import axios from "axios";
 import { Pencil, Tags, Trash2 } from "lucide-react";
 import { api } from "../lib/api";
 import { useApiGet } from "../hooks/useApiGet";
+import { useToast } from "../context/useToast";
 import DeleteCategoryModal from "../components/DeleteCategoryModal";
 import type { Category } from "../types";
 
@@ -23,6 +24,7 @@ function CategoryRow({
   onSaved: () => void;
   onDelete: () => void;
 }) {
+  const toast = useToast();
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(category.name);
   const [saving, setSaving] = useState(false);
@@ -46,6 +48,7 @@ function CategoryRow({
     setError("");
     try {
       await api.patch(`/categories/${category.id}`, { name });
+      toast.success(`Renamed to ${name.trim()}`);
       setEditing(false);
       onSaved();
     } catch (err) {
@@ -85,7 +88,7 @@ function CategoryRow({
           <button
             type="submit"
             disabled={saving || name.trim() === ""}
-            className="rounded-lg bg-slate-900 px-3 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-40"
+            className="rounded-lg bg-slate-900 px-3 py-2 text-sm font-medium text-inverse hover:bg-slate-800 disabled:opacity-40"
           >
             {saving ? "Saving..." : "Save"}
           </button>
@@ -125,7 +128,8 @@ function CategoryRow({
 export default function Categories() {
   const list = useApiGet<Category[]>("/categories", {}, "Could not load your categories.");
   const categories = list.data ?? [];
-  const [deleting, setDeleting] = useState<Category | null>(null);
+  // the category stays set while the dialog closes, so its text doesn't vanish mid-animation
+  const [deleting, setDeleting] = useState<{ open: boolean; category: Category | null }>({ open: false, category: null });
 
   return (
     <div className="space-y-6">
@@ -138,7 +142,7 @@ export default function Categories() {
 
       {list.error && <p className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{list.error}</p>}
 
-      <div className="rounded-xl border border-slate-200 bg-white">
+      <div className="rounded-xl border border-slate-200 bg-surface">
         {!list.data ? (
           <div className="space-y-3 p-4">
             {[1, 2, 3].map((n) => (
@@ -158,7 +162,7 @@ export default function Categories() {
                 key={`${c.id}-${c.name}`}
                 category={c}
                 onSaved={list.refetch}
-                onDelete={() => setDeleting(c)}
+                onDelete={() => setDeleting({ open: true, category: c })}
               />
             ))}
           </ul>
@@ -166,9 +170,10 @@ export default function Categories() {
       </div>
 
       <DeleteCategoryModal
-        category={deleting}
+        open={deleting.open}
+        category={deleting.category}
         categories={categories}
-        onClose={() => setDeleting(null)}
+        onClose={() => setDeleting((d) => ({ ...d, open: false }))}
         onDeleted={list.refetch}
       />
     </div>

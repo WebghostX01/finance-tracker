@@ -3,6 +3,7 @@ import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { LayoutDashboard, ArrowLeftRight, LogOut, Menu, Repeat, Tags, Target, Wallet } from "lucide-react";
 import { useAuth } from "../context/useAuth";
 import { APP_NAME } from "../config";
+import ThemeToggle from "./ThemeToggle";
 
 const links = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard, end: true },
@@ -60,27 +61,30 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
 export default function AppLayout() {
   const [open, setOpen] = useState(false);
   const { pathname } = useLocation();
-  const title = pathname.startsWith("/transactions") ? "Transactions" : "Dashboard / Overview";
+  const title =
+    pathname === "/import"
+      ? "Import transactions"
+      : (links.find((l) => (l.end ? pathname === l.to : pathname.startsWith(l.to)))?.label ?? APP_NAME);
 
   return (
     <div className="min-h-screen bg-slate-50">
       {/* desktop sidebar */}
-      <aside className="fixed inset-y-0 left-0 hidden w-60 border-r border-slate-200 bg-white lg:block">
+      <aside className="fixed inset-y-0 left-0 hidden w-60 border-r border-slate-200 bg-surface lg:block">
         <SidebarContent />
       </aside>
 
       {/* mobile drawer */}
       {open && (
         <div className="fixed inset-0 z-40 lg:hidden">
-          <div className="absolute inset-0 bg-slate-900/40" onClick={() => setOpen(false)} />
-          <aside className="absolute inset-y-0 left-0 w-64 bg-white shadow-xl">
+          <div className="absolute inset-0 bg-black/50" onClick={() => setOpen(false)} />
+          <aside className="absolute inset-y-0 left-0 w-64 bg-surface shadow-xl">
             <SidebarContent onNavigate={() => setOpen(false)} />
           </aside>
         </div>
       )}
 
       <div className="lg:pl-60">
-        <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-slate-200 bg-white/80 px-4 backdrop-blur lg:px-8">
+        <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-slate-200 bg-surface/80 px-4 backdrop-blur lg:px-8">
           <button
             onClick={() => setOpen(true)}
             className="rounded-lg p-2 hover:bg-slate-100 lg:hidden"
@@ -88,7 +92,10 @@ export default function AppLayout() {
           >
             <Menu size={20} />
           </button>
-          <span className="text-sm text-slate-500">{title}</span>
+          <span className="text-sm font-medium text-slate-600">{title}</span>
+          <div className="ml-auto">
+            <ThemeToggle />
+          </div>
         </header>
 
         <main className="mx-auto max-w-6xl p-4 lg:p-8">

@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/WebghostX01/finance-tracker/actions/workflows/ci.yml/badge.svg)](https://github.com/WebghostX01/finance-tracker/actions/workflows/ci.yml)
 
-Trackr is a full-stack web app for tracking income and expenses. It shows where your money goes each month: your balance, burn rate, savings ratio, a six-month income vs expense trend and a spending breakdown by category.
+Trackr is a full-stack web app for tracking income and expenses. It shows where your money goes each month: your balance, burn rate, savings ratio, a six-month income vs expense trend, a spending breakdown by category, and how you are doing against your monthly budgets.
 
 **Live demo:** _add your deployed URL here_. Click **"Explore with a demo account"** on the login page to see it with six months of sample data. No sign-up needed.
 
@@ -20,6 +20,7 @@ Trackr is a full-stack web app for tracking income and expenses. It shows where 
   - month-on-month change for income and expenses
   - six-month income vs expense chart
   - spending breakdown by category
+- **Budgets:** set a monthly spending limit per category and track it with progress bars. A bar turns amber at 80% and red at 100%, and the dashboard warns you when a category goes over budget.
 - **Categories:** each user has their own and can create them while adding a transaction.
 - **Data isolation:** every query is scoped to the signed-in user, so no one can read or change anyone else's data. Automated tests check this.
 
@@ -49,9 +50,9 @@ server/
   src/routes/               auth, categories, transactions, summary
   tests/                    API tests (Vitest + Supertest)
 client/
-  src/Pages/                Login, Dashboard, Transactions
+  src/Pages/                Login, Dashboard, Transactions, Budgets
   src/components/           cards, charts, transaction modal
-  src/hooks/                useSummary, useMonthly (data fetching)
+  src/hooks/                useApiGet, useSummary, useMonthly (data fetching)
   src/lib/api.ts            axios instance that attaches the token
 ```
 
@@ -63,6 +64,8 @@ client/
 | POST   | `/auth/login`                   | Log in, returns a token                              |
 | GET    | `/categories`                   | List your categories                                 |
 | POST   | `/categories`                   | Create a category                                    |
+| PATCH  | `/categories/:id`               | Set (`{ monthlyBudget: 70000 }`) or remove (`null`) a monthly budget |
+| GET    | `/budgets?month=YYYY-MM`        | Budgeted categories with spent, remaining, % used and status |
 | GET    | `/transactions?month=&categoryId=` | List transactions, filtered optionally            |
 | POST   | `/transactions`                 | Create a transaction                                 |
 | PUT    | `/transactions/:id`             | Update a transaction                                 |
@@ -79,6 +82,7 @@ Every route except `/auth/*` and `/health` requires an `Authorization: Bearer <t
 - **Ownership is checked on every write.** Updating a transaction, or attaching it to a category, first confirms that the record belongs to the signed-in user.
 - **Totals are calculated in the database** with `groupBy` and `_sum`. The server doesn't load every transaction into memory to add them up.
 - **An index on `(userId, date)`** matches the main query pattern: one user's transactions for a date range.
+- **A budget is a nullable column on `Category`, not a separate table.** Each category has at most one monthly limit, so a column is the simplest correct model. Spending against it is calculated when requested, never stored, so it can't go stale.
 
 ## Running locally
 
@@ -136,7 +140,7 @@ GitHub Actions runs the same tests on every push and pull request against a fres
 
 ## Roadmap
 
-- [ ] Monthly budgets per category with progress and alerts
+- [x] Monthly budgets per category with progress and alerts
 - [ ] CSV import (bank statements) and export
 - [ ] Recurring transactions (rent, salary, subscriptions)
 - [ ] Rename and delete categories

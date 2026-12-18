@@ -138,7 +138,30 @@ async function main() {
   }
 
   await prisma.transaction.createMany({ data: rows });
-  console.log(`Seeded ${DEMO_EMAIL} with ${rows.length} transactions across ${categoryIds.size} categories.`);
+
+  // Budgets, sized from this month's actual spending so the demo always shows every state:
+  // Food on track, Transport close to its limit, Entertainment over.
+  const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+  const budgetTargets: [string, number, number][] = [
+    // category, share of the budget spent so far, budget to use if nothing was spent yet
+    ["Food & Groceries", 0.55, 80_000],
+    ["Transport", 0.9, 30_000],
+    ["Entertainment", 1.15, 20_000],
+  ];
+  for (const [name, share, fallback] of budgetTargets) {
+    const categoryId = categoryIds.get(name);
+    if (categoryId === undefined) continue;
+    const spent = rows
+      .filter((r) => r.categoryId === categoryId && r.date >= monthStart)
+      .reduce((sum, r) => sum + r.amount, 0);
+    const budget = spent > 0 ? Math.max(500, Math.round(spent / share / 500) * 500) : fallback;
+    await prisma.category.update({ where: { id: categoryId }, data: { monthlyBudget: budget } });
+  }
+
+  console.log(
+    `Seeded ${DEMO_EMAIL} with ${rows.length} transactions across ${categoryIds.size} categories, ` +
+      `and ${budgetTargets.length} budgets.`
+  );
 }
 
 main()

@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
-import { LayoutDashboard, ArrowLeftRight, LogOut, Menu, Wallet } from "lucide-react";
+import { LayoutDashboard, ArrowLeftRight, LogOut, Menu, Target, Wallet } from "lucide-react";
 import { useAuth } from "../context/useAuth";
 import { APP_NAME } from "../config";
 
 const links = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard, end: true },
   { to: "/transactions", label: "Transactions", icon: ArrowLeftRight, end: false },
+  { to: "/budgets", label: "Budgets", icon: Target, end: false },
 ];
 
 function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {

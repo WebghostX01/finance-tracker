@@ -10,7 +10,25 @@ export type Summary = {
 };
 
 
-export type Category = { id: number; name: string };
+export type Category = {
+  id: number;
+  name: string;
+  monthlyBudget: string | null; // Prisma sends decimals as strings
+};
+
+export type BudgetStatus = "ok" | "warning" | "over";
+
+export type Budget = {
+  categoryId: number;
+  name: string;
+  budget: number;
+  spent: number;
+  remaining: number;
+  percent: number;
+  status: BudgetStatus;
+};
+
+export type BudgetsResponse = { month: string; budgets: Budget[] };
 
 export type Transaction = {
   id: number;

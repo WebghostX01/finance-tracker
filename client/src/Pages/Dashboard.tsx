@@ -1,4 +1,7 @@
-import { ArrowDownCircle, ArrowUpCircle, BarChart3, PieChart, PiggyBank, Plus, Wallet } from "lucide-react";
+import { AlertTriangle, ArrowDownCircle, ArrowUpCircle, BarChart3, PieChart, PiggyBank, Plus, Target, Wallet } from "lucide-react";
+import { Link } from "react-router-dom";
+import BudgetProgress from "../components/BudgetProgress";
+import { useApiGet } from "../hooks/useApiGet";
 import Card from "../components/Card";
 import Delta from "../components/Delta";
 import { useAuth } from "../context/useAuth";
@@ -7,7 +10,7 @@ import { useMonthly } from "../hooks/useMonthly";
 import { formatMoney, percentChange } from "../lib/format";
 import { useState } from "react";
 import TransactionModal from "../components/TransactionsModal";
-import type { TransactionType } from "../types";
+import type { BudgetsResponse, TransactionType } from "../types";
 import IncomeExpenseChart from "../components/IncomeExpenseChart";
 import SpendingBreakdown from "../components/SpendingBreakdown";
 
@@ -46,6 +49,9 @@ export default function Dashboard() {
   const { data, error, refetch } = useSummary();
   const [modalType, setModalType] = useState<TransactionType | null>(null);
   const { data: monthly, refetch: refetchMonthly } = useMonthly();
+  const { data: budgetData, refetch: refetchBudgets } = useApiGet<BudgetsResponse>("/budgets");
+  const budgets = budgetData?.budgets;
+  const overBudget = budgets?.filter((b) => b.status === "over") ?? [];
 
   const name = user?.email.split("@")[0];
   const monthLabel = new Date().toLocaleDateString("en-US", { month: "long", year: "numeric" });
@@ -74,6 +80,22 @@ export default function Dashboard() {
       </div>
 
       {error && <p className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
+
+      {overBudget.length > 0 && (
+        <div role="alert" className="flex items-start gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+          <AlertTriangle size={18} className="mt-0.5 shrink-0" />
+          <p>
+            You're over budget on{" "}
+            {overBudget.map((b, i) => (
+              <span key={b.categoryId}>
+                {i > 0 && (i === overBudget.length - 1 ? " and " : ", ")}
+                <strong>{b.name}</strong> ({formatMoney(b.spent)} of {formatMoney(b.budget)})
+              </span>
+            ))}
+            .
+          </p>
+        </div>
+      )}
 
       {/* summary cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -149,6 +171,32 @@ export default function Dashboard() {
         </Card>
     </div>
 
+      {/* budgets */}
+      <Card title="Budgets this month" icon={<Target size={16} />}>
+        {!budgets ? (
+          <Placeholder className="h-16 w-full" />
+        ) : budgets.length === 0 ? (
+          <p className="text-sm text-slate-500">
+            No budgets yet.{" "}
+            <Link to="/budgets" className="font-medium text-blue-600 hover:underline">
+              Set a monthly limit
+            </Link>{" "}
+            for a category to track your spending against it.
+          </p>
+        ) : (
+          <>
+            <div className="grid grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2">
+              {budgets.map((b) => (
+                <BudgetProgress key={b.categoryId} budget={b} />
+              ))}
+            </div>
+            <Link to="/budgets" className="mt-4 inline-block text-sm font-medium text-blue-600 hover:underline">
+              Manage budgets
+            </Link>
+          </>
+        )}
+      </Card>
+
       <TransactionModal
         open={modalType !== null}
         defaultType={modalType ?? "EXPENSE"}
@@ -156,6 +204,7 @@ export default function Dashboard() {
         onSaved={() => {
             refetch();
             refetchMonthly();
+            refetchBudgets();
         }}
       />
     </div>

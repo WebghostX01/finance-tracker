@@ -4,6 +4,7 @@ import authRouter from "./routes/auth.js";
 import categoriesRouter from "./routes/categories.js";
 import transactionsRouter from "./routes/transactions.js";
 import summaryRouter from "./routes/summary.js";
+import budgetsRouter from "./routes/budgets.js";
 
 // The Express app without app.listen(), so tests can import it directly.
 export function createApp() {
@@ -24,6 +25,7 @@ export function createApp() {
   app.use("/categories", categoriesRouter);
   app.use("/transactions", transactionsRouter);
   app.use("/summary", summaryRouter);
+  app.use("/budgets", budgetsRouter);
 
   return app;
 }

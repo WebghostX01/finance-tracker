@@ -22,7 +22,7 @@ type Entry = { category: string; type: "INCOME" | "EXPENSE"; amount: number; day
 // what a typical month looks like
 function monthEntries(): Entry[] {
   const entries: Entry[] = [
-    { category: "Salary", type: "INCOME", amount: 450_000, day: 25, note: "Monthly salary" },
+    { category: "Salary", type: "INCOME", amount: 450_000, day: 1, note: "Monthly salary" },
     { category: "Rent", type: "EXPENSE", amount: 120_000, day: 1, note: "Apartment rent" },
     { category: "Utilities", type: "EXPENSE", amount: between(12_000, 22_000), day: 5, note: "Electricity token" },
     { category: "Data & Airtime", type: "EXPENSE", amount: between(6_000, 10_000), day: 3, note: "Monthly data bundle" },

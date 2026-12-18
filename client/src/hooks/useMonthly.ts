@@ -1,27 +1,8 @@
-import { useCallback, useEffect, useState } from "react";
-import { api } from "../lib/api";
 import type { MonthlyPoint } from "../types";
+import { useApiGet } from "./useApiGet";
 
 export function useMonthly(months = 6) {
-  const [data, setData] = useState<MonthlyPoint[] | null>(null);
-  const [reloadKey, setReloadKey] = useState(0);
-
-  const refetch = useCallback(() => setReloadKey((k) => k + 1), []);
-
-  useEffect(() => {
-    let cancelled = false;
-    api
-      .get<MonthlyPoint[]>("/summary/monthly", { params: { months } })
-      .then((res) => {
-        if (!cancelled) setData(res.data);
-      })
-      .catch(() => {
-        /* the summary hook already shows an error banner if the API is down */
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [months, reloadKey]);
-
+  // errors aren't shown here: the summary hook already shows a banner if the API is down
+  const { data, refetch } = useApiGet<MonthlyPoint[]>("/summary/monthly", { months });
   return { data, refetch };
 }

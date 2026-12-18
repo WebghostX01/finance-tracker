@@ -16,36 +16,37 @@ const NEW = "__new__";
 const inputClass =
   "w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500";
 
-export default function TransactionModal({ open, defaultType, transaction, onClose, onSaved }: Props) {
+// The form only exists while the modal is open, so it starts from fresh state every time it opens.
+export default function TransactionModal({ open, ...props }: Props) {
+  if (!open) return null;
+  return <TransactionForm key={props.transaction?.id ?? "new"} {...props} />;
+}
+
+function TransactionForm({ defaultType, transaction, onClose, onSaved }: Omit<Props, "open">) {
   const [categories, setCategories] = useState<Category[]>([]);
-  const [type, setType] = useState<TransactionType>(defaultType);
-  const [amount, setAmount] = useState("");
-  const [date, setDate] = useState("");
-  const [note, setNote] = useState("");
-  const [categoryId, setCategoryId] = useState("");
+  const [type, setType] = useState<TransactionType>(transaction?.type ?? defaultType);
+  const [amount, setAmount] = useState(transaction ? String(Number(transaction.amount)) : "");
+  const [date, setDate] = useState(
+    transaction ? transaction.date.slice(0, 10) : new Date().toISOString().slice(0, 10)
+  );
+  const [note, setNote] = useState(transaction?.note ?? "");
+  const [categoryId, setCategoryId] = useState(transaction ? String(transaction.categoryId) : "");
   const [newCategory, setNewCategory] = useState("");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 
-  // reset the form every time the modal opens
   useEffect(() => {
-    if (!open) return;
-    setError("");
-    setNewCategory("");
-    setType(transaction?.type ?? defaultType);
-    setAmount(transaction ? String(Number(transaction.amount)) : "");
-    setDate(transaction ? transaction.date.slice(0, 10) : new Date().toISOString().slice(0, 10));
-    setNote(transaction?.note ?? "");
-    setCategoryId(transaction ? String(transaction.categoryId) : "");
-
+    let cancelled = false;
     api.get<Category[]>("/categories").then((res) => {
+      if (cancelled) return;
       setCategories(res.data);
       // no categories yet: go straight to creating one
       setCategoryId((prev) => prev || (res.data.length === 0 ? NEW : ""));
     });
-  }, [open, transaction, defaultType]);
-
-  if (!open) return null;
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();

@@ -1,7 +1,7 @@
 import { ArrowDownCircle, ArrowUpCircle, BarChart3, PieChart, PiggyBank, Plus, Wallet } from "lucide-react";
 import Card from "../components/Card";
 import Delta from "../components/Delta";
-import { useAuth } from "../context/AuthContext";
+import { useAuth } from "../context/useAuth";
 import { useSummary } from "../hooks/useSummary";
 import { useMonthly } from "../hooks/useMonthly";
 import { formatMoney, percentChange } from "../lib/format";

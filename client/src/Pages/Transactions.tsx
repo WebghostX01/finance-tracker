@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { api } from "../lib/api";
 import { formatMoney } from "../lib/format";
 import TransactionModal from "../components/TransactionsModal";
+import { useApiGet } from "../hooks/useApiGet";
 import type { Category, Transaction, TransactionType } from "../types";
 
 type ModalState = { open: boolean; type: TransactionType; transaction: Transaction | null };
@@ -22,51 +23,33 @@ function formatDate(iso: string) {
 export default function Transactions() {
   const [month, setMonth] = useState(new Date().toISOString().slice(0, 7));
   const [categoryId, setCategoryId] = useState("");
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [transactions, setTransactions] = useState<Transaction[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [reloadKey, setReloadKey] = useState(0);
+  const [deleteError, setDeleteError] = useState("");
   const [modal, setModal] = useState<ModalState>({ open: false, type: "EXPENSE", transaction: null });
 
-  const reload = () => setReloadKey((k) => k + 1);
+  const { data: categories, refetch: refetchCategories } = useApiGet<Category[]>("/categories");
+  const list = useApiGet<Transaction[]>(
+    "/transactions",
+    { month: month || undefined, categoryId: categoryId || undefined },
+    "Could not load your transactions."
+  );
+  const transactions = list.data ?? [];
+  const error = deleteError || list.error;
 
-  useEffect(() => {
-    api.get<Category[]>("/categories").then((res) => setCategories(res.data));
-  }, [reloadKey]);
-
-  useEffect(() => {
-    let cancelled = false;
-    setLoading(true);
-    setError("");
-
-    api
-      .get<Transaction[]>("/transactions", {
-        params: { month: month || undefined, categoryId: categoryId || undefined },
-      })
-      .then((res) => {
-        if (!cancelled) setTransactions(res.data);
-      })
-      .catch(() => {
-        if (!cancelled) setError("Could not load your transactions.");
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [month, categoryId, reloadKey]);
+  // after a save or delete: the list may have changed, and a new category may have been created
+  function reload() {
+    list.refetch();
+    refetchCategories();
+  }
 
   async function handleDelete(t: Transaction) {
     const label = `${t.type === "INCOME" ? "income" : "expense"} of ${formatMoney(Number(t.amount))}`;
     if (!window.confirm(`Delete this ${label}?`)) return;
     try {
       await api.delete(`/transactions/${t.id}`);
+      setDeleteError("");
       reload();
     } catch {
-      setError("Could not delete the transaction.");
+      setDeleteError("Could not delete the transaction.");
     }
   }
 
@@ -90,7 +73,7 @@ export default function Transactions() {
         <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} className={filterClass} />
         <select value={categoryId} onChange={(e) => setCategoryId(e.target.value)} className={filterClass}>
           <option value="">All categories</option>
-          {categories.map((c) => (
+          {(categories ?? []).map((c) => (
             <option key={c.id} value={c.id}>
               {c.name}
             </option>
@@ -107,7 +90,7 @@ export default function Transactions() {
 
       {/* list */}
       <div className="rounded-xl border border-slate-200 bg-white">
-        {loading && transactions.length === 0 ? (
+        {list.loading && transactions.length === 0 ? (
           <div className="space-y-3 p-4">
             {[1, 2, 3].map((n) => (
               <div key={n} className="h-12 animate-pulse rounded bg-slate-100" />

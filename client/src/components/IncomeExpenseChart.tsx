@@ -16,7 +16,7 @@ export default function IncomeExpenseChart({ data }: { data: MonthlyPoint[] }) {
 
   if (isEmpty) {
     return (
-      <div className="flex h-64 items-center justify-center text-sm text-slate-500">
+      <div className="flex h-full min-h-64 items-center justify-center text-sm text-slate-500">
         No transactions in the last few months yet.
       </div>
     );
@@ -25,7 +25,7 @@ export default function IncomeExpenseChart({ data }: { data: MonthlyPoint[] }) {
   const chartData = data.map((d) => ({ ...d, label: monthLabel(d.month) }));
 
   return (
-    <div className="h-64">
+    <div className="h-full min-h-64">
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={chartData} barGap={4}>
           <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />

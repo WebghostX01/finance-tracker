@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { Link } from "react-router-dom";
+import { Download, Pencil, Plus, Trash2, Upload } from "lucide-react";
 import { api } from "../lib/api";
 import { formatMoney } from "../lib/format";
 import TransactionModal from "../components/TransactionsModal";
@@ -7,6 +8,9 @@ import { useApiGet } from "../hooks/useApiGet";
 import type { Category, Transaction, TransactionType } from "../types";
 
 type ModalState = { open: boolean; type: TransactionType; transaction: Transaction | null };
+
+const secondaryButton =
+  "inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50";
 
 const filterClass =
   "rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-blue-500";
@@ -23,7 +27,8 @@ function formatDate(iso: string) {
 export default function Transactions() {
   const [month, setMonth] = useState(new Date().toISOString().slice(0, 7));
   const [categoryId, setCategoryId] = useState("");
-  const [deleteError, setDeleteError] = useState("");
+  const [actionError, setActionError] = useState("");
+  const [exporting, setExporting] = useState(false);
   const [modal, setModal] = useState<ModalState>({ open: false, type: "EXPENSE", transaction: null });
 
   const { data: categories, refetch: refetchCategories } = useApiGet<Category[]>("/categories");
@@ -33,7 +38,7 @@ export default function Transactions() {
     "Could not load your transactions."
   );
   const transactions = list.data ?? [];
-  const error = deleteError || list.error;
+  const error = actionError || list.error;
 
   // after a save or delete: the list may have changed, and a new category may have been created
   function reload() {
@@ -46,10 +51,32 @@ export default function Transactions() {
     if (!window.confirm(`Delete this ${label}?`)) return;
     try {
       await api.delete(`/transactions/${t.id}`);
-      setDeleteError("");
+      setActionError("");
       reload();
     } catch {
-      setDeleteError("Could not delete the transaction.");
+      setActionError("Could not delete the transaction.");
+    }
+  }
+
+  // download what's currently shown (same filters) as a CSV file
+  async function handleExport() {
+    setExporting(true);
+    try {
+      const res = await api.get<Blob>("/transactions/export", {
+        params: { month: month || undefined, categoryId: categoryId || undefined },
+        responseType: "blob",
+      });
+      const url = URL.createObjectURL(res.data);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `trackr-transactions-${month || "all"}.csv`;
+      link.click();
+      URL.revokeObjectURL(url);
+      setActionError("");
+    } catch {
+      setActionError("Could not export your transactions.");
+    } finally {
+      setExporting(false);
     }
   }
 
@@ -60,12 +87,20 @@ export default function Transactions() {
           <h1 className="text-2xl font-semibold text-slate-900">Transactions</h1>
           <p className="mt-1 text-sm text-slate-500">Everything you've earned and spent.</p>
         </div>
-        <button
-          onClick={() => setModal({ open: true, type: "EXPENSE", transaction: null })}
-          className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
-        >
-          <Plus size={16} /> Add transaction
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <Link to="/import" className={secondaryButton}>
+            <Upload size={16} /> Import CSV
+          </Link>
+          <button onClick={handleExport} disabled={exporting} className={secondaryButton}>
+            <Download size={16} /> {exporting ? "Exporting..." : "Export CSV"}
+          </button>
+          <button
+            onClick={() => setModal({ open: true, type: "EXPENSE", transaction: null })}
+            className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+          >
+            <Plus size={16} /> Add transaction
+          </button>
+        </div>
       </div>
 
       {/* filters */}

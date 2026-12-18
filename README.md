@@ -21,6 +21,8 @@ Trackr is a full-stack web app for tracking income and expenses. It shows where 
   - six-month income vs expense chart
   - spending breakdown by category
 - **Budgets:** set a monthly spending limit per category and track it with progress bars. A bar turns amber at 80% and red at 100%, and the dashboard warns you when a category goes over budget.
+- **CSV import:** upload a bank statement and map its columns (dates in any common format, separate debit and credit columns or one signed amount). A preview flags duplicates and invalid rows before anything is saved. Try it with the [sample bank statement](docs/sample-bank-statement.csv).
+- **CSV export:** download the transactions you are viewing, ready for Excel or Google Sheets.
 - **Categories:** each user has their own and can create them while adding a transaction.
 - **Data isolation:** every query is scoped to the signed-in user, so no one can read or change anyone else's data. Automated tests check this.
 
@@ -50,10 +52,11 @@ server/
   src/routes/               auth, categories, transactions, summary
   tests/                    API tests (Vitest + Supertest)
 client/
-  src/Pages/                Login, Dashboard, Transactions, Budgets
+  src/Pages/                Login, Dashboard, Transactions, Budgets, ImportTransactions
   src/components/           cards, charts, transaction modal
   src/hooks/                useApiGet, useSummary, useMonthly (data fetching)
   src/lib/api.ts            axios instance that attaches the token
+  src/lib/importMapping.ts  guesses CSV columns, parses bank dates and amounts
 ```
 
 ### API
@@ -69,6 +72,8 @@ client/
 | GET    | `/transactions?month=&categoryId=` | List transactions, filtered optionally            |
 | POST   | `/transactions`                 | Create a transaction                                 |
 | PUT    | `/transactions/:id`             | Update a transaction                                 |
+| GET    | `/transactions/export?month=&categoryId=` | Download transactions as CSV               |
+| POST   | `/transactions/import`          | Import up to 1,000 rows (`dryRun: true` to preview) |
 | DELETE | `/transactions/:id`             | Delete a transaction                                 |
 | GET    | `/summary?month=YYYY-MM`        | Totals, change vs previous month, spending by category |
 | GET    | `/summary/monthly?months=6`     | Income and expenses for each of the last N months    |
@@ -82,6 +87,8 @@ Every route except `/auth/*` and `/health` requires an `Authorization: Bearer <t
 - **Ownership is checked on every write.** Updating a transaction, or attaching it to a category, first confirms that the record belongs to the signed-in user.
 - **Totals are calculated in the database** with `groupBy` and `_sum`. The server doesn't load every transaction into memory to add them up.
 - **An index on `(userId, date)`** matches the main query pattern: one user's transactions for a date range.
+- **Imports are previewed by the server, then saved all at once.** The preview is the same endpoint with `dryRun: true`, so validation and duplicate detection live in one tested place. The real import runs in a single database transaction: it saves every row or none.
+- **Exports are safe to open in Excel.** Cells starting with `=`, `+`, `-` or `@` are prefixed with `'`, so a note like `=HYPERLINK(...)` can't run as a formula (CSV injection).
 - **A budget is a nullable column on `Category`, not a separate table.** Each category has at most one monthly limit, so a column is the simplest correct model. Spending against it is calculated when requested, never stored, so it can't go stale.
 
 ## Running locally
@@ -141,7 +148,7 @@ GitHub Actions runs the same tests on every push and pull request against a fres
 ## Roadmap
 
 - [x] Monthly budgets per category with progress and alerts
-- [ ] CSV import (bank statements) and export
+- [x] CSV import (bank statements) and export
 - [ ] Recurring transactions (rent, salary, subscriptions)
 - [ ] Rename and delete categories
 - [x] Automated API tests and CI

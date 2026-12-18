@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import axios from "axios";
 import { useAuth } from "../context/AuthContext";
 import { DEMO_EMAIL, DEMO_PASSWORD } from "../config";
@@ -7,6 +7,7 @@ import { DEMO_EMAIL, DEMO_PASSWORD } from "../config";
 export default function Login() {
   const { login, register } = useAuth();
   const navigate = useNavigate();
+  const expired = useSearchParams()[0].get("expired") === "1";
   const [mode, setMode] = useState<"login" | "register">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -41,6 +42,12 @@ export default function Login() {
         <h1 className="text-2xl font-semibold text-slate-900">
           {mode === "login" ? "Welcome back" : "Create your account"}
         </h1>
+
+        {expired && !error && (
+          <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
+            Your session expired. Please log in again.
+          </p>
+        )}
 
         <input
           type="email"

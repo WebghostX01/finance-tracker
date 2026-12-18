@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../lib/prisma.js";
-import { requireAuth, type AuthRequest } from "../../src/middleware/auth.js";
+import { requireAuth, type AuthRequest } from "../middleware/auth.js";
 
 const router = Router();
 router.use(requireAuth);

@@ -1,13 +1,10 @@
 import "dotenv/config";
 import express from "express";
 import cors from "cors";
-import authRouter from "../src/routes/auth.js";
-import { requireAuth, type AuthRequest } from "../src/middleware/auth.js";
-
-//
-import categoriesRouter from "../src/routes/categories.js";
-import transactionsRouter from "../src/routes/transactions.js";
-import summaryRouter from "../src/routes/summary.js";
+import authRouter from "./routes/auth.js";
+import categoriesRouter from "./routes/categories.js";
+import transactionsRouter from "./routes/transactions.js";
+import summaryRouter from "./routes/summary.js";
 
 if (!process.env.JWT_SECRET) {
   throw new Error("JWT_SECRET is not set");
@@ -23,17 +20,13 @@ app.get("/health", (_req, res) => {
   res.json({ status: "ok" });
 });
 
+// public
 app.use("/auth", authRouter);
 
-// Use the requireAuth middleware for all routes 
+// each of these routers applies requireAuth itself
 app.use("/categories", categoriesRouter);
 app.use("/transactions", transactionsRouter);
 app.use("/summary", summaryRouter);
-
-// temporary route to test the middleware
-app.get("/me", requireAuth, (req, res) => {
-  res.json({ userId: (req as AuthRequest).userId });
-});
 
 const PORT = Number(process.env.PORT) || 4000;
 app.listen(PORT, () => console.log(`Server running on port ${PORT}`));

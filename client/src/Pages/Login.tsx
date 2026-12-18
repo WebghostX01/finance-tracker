@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import { useAuth } from "../context/AuthContext";
+import { DEMO_EMAIL, DEMO_PASSWORD } from "../config";
 
 export default function Login() {
   const { login, register } = useAuth();
@@ -12,13 +13,16 @@ export default function Login() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
-  async function handleSubmit(e: FormEvent) {
+  function handleSubmit(e: FormEvent) {
     e.preventDefault();
+    run(() => (mode === "login" ? login(email, password) : register(email, password)));
+  }
+
+  async function run(action: () => Promise<void>) {
     setError("");
     setLoading(true);
     try {
-      if (mode === "login") await login(email, password);
-      else await register(email, password);
+      await action();
       navigate("/");
     } catch (err) {
       setError(
@@ -72,6 +76,21 @@ export default function Login() {
           className="w-full text-sm text-slate-600 hover:underline cursor-pointer"
         >
           {mode === "login" ? "No account? Sign up" : "Already have an account? Log in"}
+        </button>
+
+        <div className="flex items-center gap-3 text-xs text-slate-400">
+          <span className="h-px flex-1 bg-slate-200" />
+          or
+          <span className="h-px flex-1 bg-slate-200" />
+        </div>
+
+        <button
+          type="button"
+          disabled={loading}
+          onClick={() => run(() => login(DEMO_EMAIL, DEMO_PASSWORD))}
+          className="w-full rounded-lg border border-slate-300 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+        >
+          Explore with a demo account
         </button>
       </form>
     </div>

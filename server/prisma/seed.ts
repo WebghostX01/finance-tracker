@@ -1,0 +1,149 @@
+// Seeds a demo account with ~6 months of realistic transactions.
+// Safe to re-run: the demo user is wiped and recreated each time.
+//   npm run seed
+import bcrypt from "bcrypt";
+import { prisma } from "../src/lib/prisma.js";
+
+export const DEMO_EMAIL = "demo@trackr.app";
+export const DEMO_PASSWORD = "demo1234";
+const MONTHS = 6;
+
+// small deterministic PRNG so the demo data looks the same on every run
+let state = 42;
+function rand() {
+  state = (state * 1664525 + 1013904223) % 2 ** 32;
+  return state / 2 ** 32;
+}
+const between = (min: number, max: number) => Math.round(min + rand() * (max - min));
+const pick = <T>(items: readonly T[]) => items[Math.floor(rand() * items.length)]!;
+
+type Entry = { category: string; type: "INCOME" | "EXPENSE"; amount: number; day: number; note?: string };
+
+// what a typical month looks like
+function monthEntries(): Entry[] {
+  const entries: Entry[] = [
+    { category: "Salary", type: "INCOME", amount: 450_000, day: 25, note: "Monthly salary" },
+    { category: "Rent", type: "EXPENSE", amount: 120_000, day: 1, note: "Apartment rent" },
+    { category: "Utilities", type: "EXPENSE", amount: between(12_000, 22_000), day: 5, note: "Electricity token" },
+    { category: "Data & Airtime", type: "EXPENSE", amount: between(6_000, 10_000), day: 3, note: "Monthly data bundle" },
+  ];
+
+  if (rand() < 0.6) {
+    entries.push({
+      category: "Freelance",
+      type: "INCOME",
+      amount: between(5, 15) * 10_000,
+      day: between(8, 20),
+      note: pick(["Website project", "Logo design", "Landing page fix", "Consulting call"]),
+    });
+  }
+
+  for (let week = 0; week < 4; week++) {
+    entries.push({
+      category: "Food & Groceries",
+      type: "EXPENSE",
+      amount: between(8_000, 25_000),
+      day: week * 7 + between(1, 6),
+      note: pick(["Weekly groceries", "Market run", "Supermarket", "Lunch with team"]),
+    });
+  }
+
+  for (let i = 0; i < between(6, 10); i++) {
+    entries.push({
+      category: "Transport",
+      type: "EXPENSE",
+      amount: between(15, 60) * 100,
+      day: between(1, 28),
+      note: pick(["Uber to work", "Bolt ride", "Fuel", "Bus fare"]),
+    });
+  }
+
+  for (let i = 0; i < between(1, 3); i++) {
+    entries.push({
+      category: "Entertainment",
+      type: "EXPENSE",
+      amount: between(5, 30) * 1_000,
+      day: between(1, 28),
+      note: pick(["Cinema", "Netflix", "Spotify", "Dinner out", "Concert ticket"]),
+    });
+  }
+
+  if (rand() < 0.5) {
+    entries.push({
+      category: "Shopping",
+      type: "EXPENSE",
+      amount: between(15, 80) * 1_000,
+      day: between(1, 28),
+      note: pick(["New shoes", "Clothes", "Headphones", "Home items"]),
+    });
+  }
+
+  if (rand() < 0.3) {
+    entries.push({
+      category: "Health",
+      type: "EXPENSE",
+      amount: between(5, 40) * 1_000,
+      day: between(1, 28),
+      note: pick(["Pharmacy", "Clinic visit", "Gym membership"]),
+    });
+  }
+
+  return entries;
+}
+
+async function main() {
+  // remove the old demo data (transactions first: categories can't be deleted while in use)
+  const existing = await prisma.user.findUnique({ where: { email: DEMO_EMAIL } });
+  if (existing) {
+    await prisma.$transaction([
+      prisma.transaction.deleteMany({ where: { userId: existing.id } }),
+      prisma.category.deleteMany({ where: { userId: existing.id } }),
+      prisma.user.delete({ where: { id: existing.id } }),
+    ]);
+  }
+
+  const user = await prisma.user.create({
+    data: { email: DEMO_EMAIL, passwordHash: await bcrypt.hash(DEMO_PASSWORD, 10) },
+  });
+
+  const now = new Date();
+  const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  const categoryIds = new Map<string, number>();
+  const rows = [];
+
+  for (let monthsAgo = MONTHS - 1; monthsAgo >= 0; monthsAgo--) {
+    const year = now.getUTCFullYear();
+    const month = now.getUTCMonth() - monthsAgo; // Date.UTC handles negative months
+
+    for (const entry of monthEntries()) {
+      const date = new Date(Date.UTC(year, month, entry.day));
+      if (date.getTime() > today) continue; // nothing in the future
+
+      let categoryId = categoryIds.get(entry.category);
+      if (categoryId === undefined) {
+        const category = await prisma.category.create({ data: { name: entry.category, userId: user.id } });
+        categoryId = category.id;
+        categoryIds.set(entry.category, categoryId);
+      }
+
+      rows.push({
+        userId: user.id,
+        categoryId,
+        type: entry.type,
+        amount: entry.amount,
+        date,
+        note: entry.note ?? null,
+      });
+    }
+  }
+
+  await prisma.transaction.createMany({ data: rows });
+  console.log(`Seeded ${DEMO_EMAIL} with ${rows.length} transactions across ${categoryIds.size} categories.`);
+}
+
+main()
+  .catch((err) => {
+    console.error(err);
+    process.exitCode = 1;
+  })
+  .finally(() => prisma.$disconnect());

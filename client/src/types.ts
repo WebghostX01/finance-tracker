@@ -14,6 +14,8 @@ export type Category = {
   id: number;
   name: string;
   monthlyBudget: string | null; // Prisma sends decimals as strings
+  transactionCount?: number; // included in the GET /categories list
+  recurringCount?: number;
 };
 
 export type BudgetStatus = "ok" | "warning" | "over";

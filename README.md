@@ -24,7 +24,7 @@ Trackr is a full-stack web app for tracking income and expenses. It shows where 
 - **Statement import (CSV, Excel, PDF):** upload a bank statement and map its columns (dates in any common format, separate debit and credit columns or one signed amount). Account details above the table are skipped automatically, password-protected PDFs can be unlocked, and a preview flags duplicates and invalid rows before anything is saved. The file is read in the browser and never uploaded. Try it with the sample statement as [CSV](docs/sample-bank-statement.csv), [Excel](docs/sample-bank-statement.xlsx) or [PDF](docs/sample-bank-statement.pdf).
 - **CSV export:** download the transactions you are viewing, ready for Excel or Google Sheets.
 - **Recurring transactions:** set up rent, salary or subscriptions once (weekly, monthly or yearly, with an optional end date) and Trackr records them on each date. Pause, resume, edit or delete a rule at any time, mark any new transaction as repeating straight from the add form, and see what's coming up on the dashboard.
-- **Categories:** each user has their own and can create them while adding a transaction.
+- **Categories:** each user has their own and can create them while adding a transaction. Rename them, or delete one by moving its transactions and recurring rules into another, which also merges duplicates. Names are unique per user, ignoring case.
 - **Data isolation:** every query is scoped to the signed-in user, so no one can read or change anyone else's data. Automated tests check this.
 
 ## Tech stack
@@ -55,7 +55,7 @@ server/
   src/lib/recurring.ts      date maths and catch-up for recurring transactions
   tests/                    API tests (Vitest + Supertest)
 client/
-  src/Pages/                Login, Dashboard, Transactions, Budgets, Recurring, ImportTransactions
+  src/Pages/                Login, Dashboard, Transactions, Budgets, Recurring, Categories, ImportTransactions
   src/components/           cards, charts, transaction modal
   src/hooks/                useApiGet, useSummary, useMonthly (data fetching)
   src/lib/api.ts            axios instance that attaches the token
@@ -70,9 +70,10 @@ client/
 | ------ | ------------------------------- | ---------------------------------------------------- |
 | POST   | `/auth/register`                | Create an account, returns a token                   |
 | POST   | `/auth/login`                   | Log in, returns a token                              |
-| GET    | `/categories`                   | List your categories                                 |
-| POST   | `/categories`                   | Create a category                                    |
-| PATCH  | `/categories/:id`               | Set (`{ monthlyBudget: 70000 }`) or remove (`null`) a monthly budget |
+| GET    | `/categories`                   | List your categories, with how many transactions and recurring rules use each |
+| POST   | `/categories`                   | Create a category (names are unique, ignoring case)  |
+| PATCH  | `/categories/:id`               | Rename (`{ name }`) and/or set (`{ monthlyBudget: 70000 }`) or remove (`null`) a monthly budget |
+| DELETE | `/categories/:id?moveTo=<id>`   | Delete a category; one still in use needs `moveTo`, and its transactions and rules move there first |
 | GET    | `/budgets?month=YYYY-MM`        | Budgeted categories with spent, remaining, % used and status |
 | GET    | `/transactions?month=&categoryId=` | List transactions, filtered optionally            |
 | POST   | `/transactions`                 | Create a transaction                                 |
@@ -166,7 +167,7 @@ GitHub Actions runs all of these on every push and pull request, with the API te
 - [x] Monthly budgets per category with progress and alerts
 - [x] Statement import (CSV, Excel, PDF) and CSV export
 - [x] Recurring transactions (rent, salary, subscriptions)
-- [ ] Rename and delete categories
+- [x] Rename and delete categories
 - [x] Automated API tests and CI
 
 ## License

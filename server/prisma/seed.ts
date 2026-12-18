@@ -4,9 +4,7 @@
 import bcrypt from "bcrypt";
 import { prisma } from "../src/lib/prisma.js";
 import { catchUp } from "../src/lib/recurring.js";
-
-export const DEMO_EMAIL = "demo@trackr.app";
-export const DEMO_PASSWORD = "demo1234";
+import { DEMO_EMAIL, DEMO_PASSWORD } from "../src/lib/demo.js";
 const MONTHS = 6;
 
 // small deterministic PRNG so the demo data looks the same on every run

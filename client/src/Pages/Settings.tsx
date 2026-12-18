@@ -1,0 +1,301 @@
+import { useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
+import axios from "axios";
+import { AlertTriangle, Download, Monitor, Moon, Sun } from "lucide-react";
+import { api } from "../lib/api";
+import { CURRENCIES, getCurrency, setCurrency, subscribeToCurrency } from "../lib/format";
+import { DEMO_EMAIL } from "../config";
+import { useAuth } from "../context/useAuth";
+import { useTheme, type ThemeChoice } from "../context/useTheme";
+import { useToast } from "../context/useToast";
+import Select from "../components/Select";
+
+const inputClass =
+  "mt-1 w-full rounded-lg border border-slate-300 bg-surface px-3 py-2 text-sm outline-none focus:border-blue-500 disabled:opacity-50";
+const primaryButton =
+  "rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-inverse hover:bg-slate-800 disabled:opacity-40";
+
+function errorMessage(err: unknown) {
+  return axios.isAxiosError(err) ? err.response?.data?.error ?? "Could not reach the server" : "Something went wrong";
+}
+
+function Section({
+  title,
+  description,
+  children,
+  danger = false,
+}: {
+  title: string;
+  description: string;
+  children: ReactNode;
+  danger?: boolean;
+}) {
+  return (
+    <section
+      className={`grid gap-4 rounded-xl border bg-surface p-6 md:grid-cols-3 md:gap-8 ${
+        danger ? "border-red-200" : "border-slate-200"
+      }`}
+    >
+      <div>
+        <h2 className={`font-semibold ${danger ? "text-red-600" : "text-slate-900"}`}>{title}</h2>
+        <p className="mt-1 text-sm text-slate-500">{description}</p>
+      </div>
+      <div className="md:col-span-2">{children}</div>
+    </section>
+  );
+}
+
+const themes: { value: ThemeChoice; label: string; icon: typeof Sun }[] = [
+  { value: "light", label: "Light", icon: Sun },
+  { value: "dark", label: "Dark", icon: Moon },
+  { value: "system", label: "System", icon: Monitor },
+];
+
+function ThemePicker() {
+  const { theme, setTheme } = useTheme();
+  return (
+    <div role="radiogroup" aria-label="Theme" className="grid max-w-md grid-cols-3 gap-2">
+      {themes.map(({ value, label, icon: Icon }) => (
+        <button
+          key={value}
+          type="button"
+          role="radio"
+          aria-checked={theme === value}
+          onClick={() => setTheme(value)}
+          className={`flex flex-col items-center gap-1.5 rounded-lg border px-3 py-3 text-sm font-medium transition-colors ${
+            theme === value
+              ? "border-blue-600 bg-blue-50 text-slate-900"
+              : "border-slate-200 text-slate-600 hover:bg-slate-50"
+          }`}
+        >
+          <Icon size={18} />
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function PasswordForm({ disabled }: { disabled: boolean }) {
+  const toast = useToast();
+  const [current, setCurrent] = useState("");
+  const [next, setNext] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    if (next !== confirm) {
+      setError("The new passwords don't match");
+      return;
+    }
+    setError("");
+    setSaving(true);
+    try {
+      await api.put("/auth/password", { currentPassword: current, newPassword: next });
+      toast.success("Password changed");
+      setCurrent("");
+      setNext("");
+      setConfirm("");
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="max-w-md space-y-3">
+      <label className="block text-sm text-slate-600">
+        Current password
+        <input
+          type="password"
+          autoComplete="current-password"
+          required
+          disabled={disabled}
+          value={current}
+          onChange={(e) => setCurrent(e.target.value)}
+          className={inputClass}
+        />
+      </label>
+      <label className="block text-sm text-slate-600">
+        New password
+        <input
+          type="password"
+          autoComplete="new-password"
+          required
+          minLength={8}
+          disabled={disabled}
+          placeholder="At least 8 characters"
+          value={next}
+          onChange={(e) => setNext(e.target.value)}
+          className={inputClass}
+        />
+      </label>
+      <label className="block text-sm text-slate-600">
+        Confirm new password
+        <input
+          type="password"
+          autoComplete="new-password"
+          required
+          disabled={disabled}
+          value={confirm}
+          onChange={(e) => setConfirm(e.target.value)}
+          className={inputClass}
+        />
+      </label>
+      {error && <p className="text-sm text-red-600">{error}</p>}
+      <button type="submit" disabled={disabled || saving} className={primaryButton}>
+        {saving ? "Saving..." : "Change password"}
+      </button>
+    </form>
+  );
+}
+
+function DeleteAccount({ disabled }: { disabled: boolean }) {
+  const { logout } = useAuth();
+  const toast = useToast();
+  const [password, setPassword] = useState("");
+  const [typed, setTyped] = useState("");
+  const [error, setError] = useState("");
+  const [deleting, setDeleting] = useState(false);
+
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    setError("");
+    setDeleting(true);
+    try {
+      await api.delete("/auth/account", { data: { password } });
+      toast.success("Your account and all its data were deleted");
+      logout(); // the login page takes over
+    } catch (err) {
+      setError(errorMessage(err));
+      setDeleting(false);
+    }
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="max-w-md space-y-3">
+      <p className="flex items-start gap-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+        <AlertTriangle size={16} className="mt-0.5 shrink-0" />
+        This permanently deletes your account, transactions, recurring rules, categories and budgets. It can't be
+        undone, so export your data first if you want a copy.
+      </p>
+      <label className="block text-sm text-slate-600">
+        Your password
+        <input
+          type="password"
+          autoComplete="current-password"
+          required
+          disabled={disabled}
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          className={inputClass}
+        />
+      </label>
+      <label className="block text-sm text-slate-600">
+        Type <strong className="font-semibold text-slate-900">DELETE</strong> to confirm
+        <input
+          type="text"
+          autoComplete="off"
+          required
+          disabled={disabled}
+          value={typed}
+          onChange={(e) => setTyped(e.target.value)}
+          className={inputClass}
+        />
+      </label>
+      {error && <p className="text-sm text-red-600">{error}</p>}
+      <button
+        type="submit"
+        disabled={disabled || deleting || typed !== "DELETE" || !password}
+        className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-500 disabled:opacity-40"
+      >
+        {deleting ? "Deleting..." : "Delete my account"}
+      </button>
+    </form>
+  );
+}
+
+export default function Settings() {
+  const { user } = useAuth();
+  const toast = useToast();
+  const currency = useSyncExternalStore(subscribeToCurrency, getCurrency);
+  const [exporting, setExporting] = useState(false);
+  const isDemo = user?.email === DEMO_EMAIL;
+
+  async function exportAll() {
+    setExporting(true);
+    try {
+      const res = await api.get<Blob>("/transactions/export", { responseType: "blob" });
+      const url = URL.createObjectURL(res.data);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "trackr-transactions-all.csv";
+      link.click();
+      URL.revokeObjectURL(url);
+      toast.success("Export downloaded");
+    } catch {
+      toast.error("Could not export your transactions.");
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  const demoNote = isDemo && (
+    <p className="mb-3 max-w-md rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
+      This is the shared demo account, so its password can't be changed and it can't be deleted. Create your own
+      account to try these.
+    </p>
+  );
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-semibold text-slate-900">Settings</h1>
+        <p className="mt-1 text-sm text-slate-500">Signed in as {user?.email}</p>
+      </div>
+
+      <Section title="Appearance" description="Light, dark, or follow your device's setting.">
+        <ThemePicker />
+      </Section>
+
+      <Section
+        title="Currency"
+        description="How amounts are shown on this device. Amounts aren't converted, only displayed differently."
+      >
+        <Select
+          ariaLabel="Currency"
+          className="max-w-md"
+          value={currency}
+          onChange={(code) => {
+            setCurrency(code);
+            toast.success(`Amounts now shown in ${code}`);
+          }}
+          options={CURRENCIES.map((c) => ({ value: c.code, label: c.label }))}
+        />
+      </Section>
+
+      <Section title="Password" description="Use at least 8 characters.">
+        {demoNote}
+        <PasswordForm disabled={isDemo} />
+      </Section>
+
+      <Section title="Your data" description="Download every transaction as a CSV file, ready for Excel or Google Sheets.">
+        <button
+          type="button"
+          onClick={exportAll}
+          disabled={exporting}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-surface px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+        >
+          <Download size={16} /> {exporting ? "Exporting..." : "Export all transactions"}
+        </button>
+      </Section>
+
+      <Section title="Delete account" description="Remove your account and everything in it." danger>
+        {demoNote}
+        <DeleteAccount disabled={isDemo} />
+      </Section>
+    </div>
+  );
+}

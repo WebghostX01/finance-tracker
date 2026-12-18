@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
-import { LayoutDashboard, ArrowLeftRight, LogOut, Menu, Repeat, Tags, Target, Wallet } from "lucide-react";
+import { LayoutDashboard, ArrowLeftRight, LogOut, Menu, Repeat, Settings, Tags, Target, Wallet } from "lucide-react";
 import { useAuth } from "../context/useAuth";
 import { APP_NAME } from "../config";
 import ThemeToggle from "./ThemeToggle";
@@ -11,6 +11,7 @@ const links = [
   { to: "/budgets", label: "Budgets", icon: Target, end: false },
   { to: "/recurring", label: "Recurring", icon: Repeat, end: false },
   { to: "/categories", label: "Categories", icon: Tags, end: false },
+  { to: "/settings", label: "Settings", icon: Settings, end: false },
 ];
 
 function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {

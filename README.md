@@ -25,6 +25,8 @@ Trackr is a full-stack web app for tracking income and expenses. It shows where 
 - **CSV export:** download the transactions you are viewing, ready for Excel or Google Sheets.
 - **Recurring transactions:** set up rent, salary or subscriptions once (weekly, monthly or yearly, with an optional end date) and Trackr records them on each date. Pause, resume, edit or delete a rule at any time, mark any new transaction as repeating straight from the add form, and see what's coming up on the dashboard.
 - **Categories:** each user has their own and can create them while adding a transaction. Rename them, or delete one by moving its transactions and recurring rules into another, which also merges duplicates. Names are unique per user, ignoring case.
+- **Settings:** switch between light, dark or system theme (also from the top bar), choose the currency amounts are shown in, change your password, export all your data, or permanently delete your account and everything in it. The shared demo account can't change its password or be deleted.
+- **Look and feel:** Inter font, dark mode with no flash on load, toast notifications, keyboard-friendly dropdowns and dialogs, and a layout that works on phones. Animations respect the device's reduce-motion setting.
 - **Data isolation:** every query is scoped to the signed-in user, so no one can read or change anyone else's data. Automated tests check this.
 
 ## Tech stack
@@ -70,6 +72,8 @@ client/
 | ------ | ------------------------------- | ---------------------------------------------------- |
 | POST   | `/auth/register`                | Create an account, returns a token                   |
 | POST   | `/auth/login`                   | Log in, returns a token                              |
+| PUT    | `/auth/password`                | Change your password (needs the current one)         |
+| DELETE | `/auth/account`                 | Delete your account and all its data (needs your password) |
 | GET    | `/categories`                   | List your categories, with how many transactions and recurring rules use each |
 | POST   | `/categories`                   | Create a category (names are unique, ignoring case)  |
 | PATCH  | `/categories/:id`               | Rename (`{ name }`) and/or set (`{ monthlyBudget: 70000 }`) or remove (`null`) a monthly budget |
@@ -89,7 +93,7 @@ client/
 | PATCH  | `/recurring/:id`                | Pause (`{ paused: true }`) or resume from today      |
 | DELETE | `/recurring/:id`                | Delete a rule; transactions it created are kept      |
 
-Every route except `/auth/*` and `/health` requires an `Authorization: Bearer <token>` header.
+Every route except `/auth/register`, `/auth/login` and `/health` requires an `Authorization: Bearer <token>` header.
 
 ## Design decisions
 
@@ -169,6 +173,7 @@ GitHub Actions runs all of these on every push and pull request, with the API te
 - [x] Recurring transactions (rent, salary, subscriptions)
 - [x] Rename and delete categories
 - [x] Automated API tests and CI
+- [x] Dark mode, Settings page and a redesigned login
 
 ## License
 

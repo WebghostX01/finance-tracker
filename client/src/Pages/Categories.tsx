@@ -34,8 +34,14 @@ function CategoryRow({
     setError("");
   }
 
+  const unchanged = name.trim() === category.name;
+
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
+    if (unchanged) {
+      cancel(); // nothing to save
+      return;
+    }
     setSaving(true);
     setError("");
     try {
@@ -54,7 +60,14 @@ function CategoryRow({
   return (
     <li className="px-4 py-3">
       {editing ? (
-        <form onSubmit={handleSubmit} className="flex flex-wrap items-center gap-2">
+        <form
+          onSubmit={handleSubmit}
+          // clicking or tapping outside closes an unchanged row; a typed name stays until Save or Cancel
+          onBlur={(e) => {
+            if (unchanged && !e.currentTarget.contains(e.relatedTarget as Node | null)) cancel();
+          }}
+          className="flex flex-wrap items-center gap-2"
+        >
           <label className="sr-only" htmlFor={`name-${category.id}`}>
             New name for {category.name}
           </label>
@@ -71,7 +84,7 @@ function CategoryRow({
           />
           <button
             type="submit"
-            disabled={saving || name.trim() === "" || name.trim() === category.name}
+            disabled={saving || name.trim() === ""}
             className="rounded-lg bg-slate-900 px-3 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-40"
           >
             {saving ? "Saving..." : "Save"}

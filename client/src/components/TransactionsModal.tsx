@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import axios from "axios";
 import { api } from "../lib/api";
+import { getCurrency, isConverted, toDisplay, toNaira } from "../lib/format";
 import { useToast } from "../context/useToast";
 import Modal from "./Modal";
 import Select from "./Select";
@@ -38,7 +39,9 @@ function TransactionForm({ defaultType, transaction, onClose, onSaved }: Omit<Pr
   const toast = useToast();
   const [categories, setCategories] = useState<Category[]>([]);
   const [type, setType] = useState<TransactionType>(transaction?.type ?? defaultType);
-  const [amount, setAmount] = useState(transaction ? String(Number(transaction.amount)) : "");
+  // typed in the currency on screen; saved in naira
+  const initialAmount = transaction ? String(toDisplay(Number(transaction.amount))) : "";
+  const [amount, setAmount] = useState(initialAmount);
   const [date, setDate] = useState(
     transaction ? transaction.date.slice(0, 10) : new Date().toISOString().slice(0, 10)
   );
@@ -78,7 +81,8 @@ function TransactionForm({ defaultType, transaction, onClose, onSaved }: Omit<Pr
       }
 
       const payload = {
-        amount: Number(amount),
+        // an untouched amount keeps its exact naira value, so converting back and forth can't nudge it
+        amount: transaction && amount === initialAmount ? Number(transaction.amount) : toNaira(Number(amount)),
         type,
         date,
         note: note.trim(),
@@ -115,8 +119,8 @@ function TransactionForm({ defaultType, transaction, onClose, onSaved }: Omit<Pr
       <TypeToggle value={type} onChange={setType} />
 
       <div className="grid grid-cols-2 gap-3">
-        <label className="block text-sm text-slate-600">
-          Amount
+        <label className="block min-w-0 text-sm text-slate-600">
+          Amount{isConverted() && ` (${getCurrency()})`}
           <input
             type="number"
             step="0.01"
@@ -127,7 +131,7 @@ function TransactionForm({ defaultType, transaction, onClose, onSaved }: Omit<Pr
             className={`${inputClass} mt-1`}
           />
         </label>
-        <label className="block text-sm text-slate-600">
+        <label className="block min-w-0 text-sm text-slate-600">
           Date
           <input
             type="date"
@@ -163,7 +167,7 @@ function TransactionForm({ defaultType, transaction, onClose, onSaved }: Omit<Pr
         />
       )}
 
-      <label className="block text-sm text-slate-600">
+      <label className="block min-w-0 text-sm text-slate-600">
         Note (optional)
         <input
           type="text"

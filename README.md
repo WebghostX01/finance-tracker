@@ -25,7 +25,8 @@ Trackr is a full-stack web app for tracking income and expenses. It shows where 
 - **CSV export:** download the transactions you are viewing, ready for Excel or Google Sheets.
 - **Recurring transactions:** set up rent, salary or subscriptions once (weekly, monthly or yearly, with an optional end date) and Trackr records them on each date. Pause, resume, edit or delete a rule at any time, mark any new transaction as repeating straight from the add form, and see what's coming up on the dashboard.
 - **Categories:** each user has their own and can create them while adding a transaction. Rename them, or delete one by moving its transactions and recurring rules into another, which also merges duplicates. Names are unique per user, ignoring case.
-- **Settings:** switch between light, dark or system theme (also from the top bar), choose the currency amounts are shown in, change your password, export all your data, or permanently delete your account and everything in it. The shared demo account can't change its password or be deleted.
+- **Currencies:** amounts are stored in naira and can be shown in USD, GBP, EUR, KES, GHS, ZAR or CAD at daily exchange rates. Amounts typed in forms, budgets and imported statements are in the chosen currency and converted back to naira when saved.
+- **Settings:** set your name for the dashboard greeting, switch between light, dark or system theme (also from the top bar), choose a currency, change your password, export all your data, or permanently delete your account and everything in it. The shared demo account can't change its password or be deleted.
 - **Look and feel:** Inter font, dark mode with no flash on load, toast notifications, keyboard-friendly dropdowns and dialogs, and a layout that works on phones. Animations respect the device's reduce-motion setting.
 - **Data isolation:** every query is scoped to the signed-in user, so no one can read or change anyone else's data. Automated tests check this.
 
@@ -72,6 +73,7 @@ client/
 | ------ | ------------------------------- | ---------------------------------------------------- |
 | POST   | `/auth/register`                | Create an account, returns a token                   |
 | POST   | `/auth/login`                   | Log in, returns a token                              |
+| PATCH  | `/auth/profile`                 | Set your name (`{ name }`)                           |
 | PUT    | `/auth/password`                | Change your password (needs the current one)         |
 | DELETE | `/auth/account`                 | Delete your account and all its data (needs your password) |
 | GET    | `/categories`                   | List your categories, with how many transactions and recurring rules use each |
@@ -87,13 +89,14 @@ client/
 | DELETE | `/transactions/:id`             | Delete a transaction                                 |
 | GET    | `/summary?month=YYYY-MM`        | Totals, change vs previous month, spending by category |
 | GET    | `/summary/monthly?months=6`     | Income and expenses for each of the last N months    |
+| GET    | `/rates`                        | Daily exchange rates from naira (public, cached for 12 hours) |
 | GET    | `/recurring`                    | List your recurring rules, with status and next date |
 | POST   | `/recurring`                    | Create a rule; occurrences up to today are added straight away |
 | PUT    | `/recurring/:id`                | Update a rule (applies from tomorrow)                |
 | PATCH  | `/recurring/:id`                | Pause (`{ paused: true }`) or resume from today      |
 | DELETE | `/recurring/:id`                | Delete a rule; transactions it created are kept      |
 
-Every route except `/auth/register`, `/auth/login` and `/health` requires an `Authorization: Bearer <token>` header.
+Every route except `/auth/register`, `/auth/login`, `/rates` and `/health` requires an `Authorization: Bearer <token>` header.
 
 ## Design decisions
 
@@ -107,6 +110,7 @@ Every route except `/auth/register`, `/auth/login` and `/health` requires an `Au
 - **PDF tables are rebuilt from text positions.** A PDF has no table inside it, only text placed at x/y coordinates. Trackr groups text into lines, finds the header line, assigns each piece to the column whose header sits above it, and joins wrapped descriptions onto their row. It works for text-based statements; scanned (image) PDFs are detected and the user is asked for a CSV or Excel file instead.
 - **Exports are safe to open in Excel.** Cells starting with `=`, `+`, `-` or `@` are prefixed with `'`, so a note like `=HYPERLINK(...)` can't run as a formula (CSV injection).
 - **Recurring transactions catch up on request instead of using a scheduler.** The API runs on Render's free plan, which sleeps when idle, so a nightly job can't be relied on. Before any request that reads transactions, the server creates the occurrences that have come due since the user's last visit (one indexed query when nothing is due). A unique constraint on (rule, date) makes it impossible for two simultaneous requests to create the same occurrence twice, and dates are always counted from the rule's start date, so "monthly on the 31st" lands on 28/29 Feb and is back on the 31st in March.
+- **One stored currency, converted at the edges.** Every amount is saved in naira, so totals, budgets and duplicate detection never mix currencies. The chosen currency only changes how amounts are shown and how typed amounts are read; an edited amount the user didn't touch keeps its exact stored value, so converting back and forth can't nudge it. Rates come from a free daily feed, cached on the server for 12 hours, and the last good rates are kept if a refresh fails.
 - **A budget is a nullable column on `Category`, not a separate table.** Each category has at most one monthly limit, so a column is the simplest correct model. Spending against it is calculated when requested, never stored, so it can't go stale.
 
 ## Running locally

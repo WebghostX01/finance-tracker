@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import axios from "axios";
 import { api } from "../lib/api";
+import { getCurrency, isConverted, toDisplay, toNaira } from "../lib/format";
 import { useToast } from "../context/useToast";
 import Modal from "./Modal";
 import Select from "./Select";
@@ -40,7 +41,9 @@ function RecurringForm({ rule, onClose, onSaved }: Omit<Props, "open">) {
   const toast = useToast();
   const [categories, setCategories] = useState<Category[]>([]);
   const [type, setType] = useState<TransactionType>(rule?.type ?? "EXPENSE");
-  const [amount, setAmount] = useState(rule ? String(Number(rule.amount)) : "");
+  // typed in the currency on screen; saved in naira
+  const initialAmount = rule ? String(toDisplay(Number(rule.amount))) : "";
+  const [amount, setAmount] = useState(initialAmount);
   const [frequency, setFrequency] = useState<Frequency>(rule?.frequency ?? "MONTHLY");
   const [startDate, setStartDate] = useState(
     rule ? rule.startDate.slice(0, 10) : new Date().toISOString().slice(0, 10)
@@ -80,7 +83,8 @@ function RecurringForm({ rule, onClose, onSaved }: Omit<Props, "open">) {
       }
 
       const payload = {
-        amount: Number(amount),
+        // an untouched amount keeps its exact naira value, so converting back and forth can't nudge it
+        amount: rule && amount === initialAmount ? Number(rule.amount) : toNaira(Number(amount)),
         type,
         frequency,
         startDate,
@@ -115,8 +119,8 @@ function RecurringForm({ rule, onClose, onSaved }: Omit<Props, "open">) {
       <TypeToggle value={type} onChange={setType} />
 
       <div className="grid grid-cols-2 gap-3">
-        <label className="block text-sm text-slate-600">
-          Amount
+        <label className="block min-w-0 text-sm text-slate-600">
+          Amount{isConverted() && ` (${getCurrency()})`}
           <input
             type="number"
             step="0.01"
@@ -136,7 +140,7 @@ function RecurringForm({ rule, onClose, onSaved }: Omit<Props, "open">) {
       </div>
 
       <div className="grid grid-cols-2 gap-3">
-        <label className="block text-sm text-slate-600">
+        <label className="block min-w-0 text-sm text-slate-600">
           First date
           <input
             type="date"
@@ -146,7 +150,7 @@ function RecurringForm({ rule, onClose, onSaved }: Omit<Props, "open">) {
             className={`${inputClass} mt-1`}
           />
         </label>
-        <label className="block text-sm text-slate-600">
+        <label className="block min-w-0 text-sm text-slate-600">
           End date (optional)
           <input
             type="date"
@@ -182,7 +186,7 @@ function RecurringForm({ rule, onClose, onSaved }: Omit<Props, "open">) {
         />
       )}
 
-      <label className="block text-sm text-slate-600">
+      <label className="block min-w-0 text-sm text-slate-600">
         Note (optional)
         <input
           type="text"

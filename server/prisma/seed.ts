@@ -108,7 +108,7 @@ async function main() {
   }
 
   const user = await prisma.user.create({
-    data: { email: DEMO_EMAIL, passwordHash: await bcrypt.hash(DEMO_PASSWORD, 10) },
+    data: { email: DEMO_EMAIL, name: "Demo", passwordHash: await bcrypt.hash(DEMO_PASSWORD, 10) },
   });
 
   const now = new Date();

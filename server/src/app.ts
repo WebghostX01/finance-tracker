@@ -7,6 +7,7 @@ import summaryRouter from "./routes/summary.js";
 import budgetsRouter from "./routes/budgets.js";
 import importExportRouter from "./routes/importExport.js";
 import recurringRouter from "./routes/recurring.js";
+import ratesRouter from "./routes/rates.js";
 import { requireAuth } from "./middleware/auth.js";
 import { catchUpRecurring } from "./lib/recurring.js";
 
@@ -26,6 +27,7 @@ export function createApp() {
 
   // public
   app.use("/auth", authRouter);
+  app.use("/rates", ratesRouter);
 
   // before anything that reads transactions: create recurring occurrences that have come due
   app.use(["/transactions", "/summary", "/budgets"], requireAuth, catchUpRecurring);

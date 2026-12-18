@@ -2,7 +2,7 @@ import { useState, useSyncExternalStore, type FormEvent, type ReactNode } from "
 import axios from "axios";
 import { AlertTriangle, Download, Monitor, Moon, Sun } from "lucide-react";
 import { api } from "../lib/api";
-import { CURRENCIES, getCurrency, setCurrency, subscribeToCurrency } from "../lib/format";
+import { CURRENCIES, getChosenCurrency, getCurrency, getRatesStatus, setCurrency, subscribeToCurrency } from "../lib/format";
 import { DEMO_EMAIL } from "../config";
 import { useAuth } from "../context/useAuth";
 import { useTheme, type ThemeChoice } from "../context/useTheme";
@@ -217,10 +217,60 @@ function DeleteAccount({ disabled }: { disabled: boolean }) {
   );
 }
 
+function NameForm({ disabled }: { disabled: boolean }) {
+  const { user, updateUser } = useAuth();
+  const toast = useToast();
+  const [name, setName] = useState(user?.name ?? "");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const unchanged = name.trim() === (user?.name ?? "");
+
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    setError("");
+    try {
+      const { data } = await api.patch("/auth/profile", { name: name.trim() });
+      updateUser(data.user);
+      setName(data.user.name);
+      toast.success("Name saved");
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="max-w-md space-y-3">
+      <label className="block text-sm text-slate-600">
+        Name
+        <input
+          type="text"
+          autoComplete="name"
+          required
+          maxLength={50}
+          disabled={disabled}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          className={inputClass}
+        />
+      </label>
+      {error && <p className="text-sm text-red-600">{error}</p>}
+      <button type="submit" disabled={disabled || saving || unchanged || !name.trim()} className={primaryButton}>
+        {saving ? "Saving..." : "Save name"}
+      </button>
+    </form>
+  );
+}
+
 export default function Settings() {
   const { user } = useAuth();
   const toast = useToast();
   const currency = useSyncExternalStore(subscribeToCurrency, getCurrency);
+  const [switching, setSwitching] = useState(false);
+  // a currency was chosen but its rates couldn't be loaded, so amounts are still in naira
+  const ratesFailed = getRatesStatus() === "failed" && getChosenCurrency() !== currency;
   const [exporting, setExporting] = useState(false);
   const isDemo = user?.email === DEMO_EMAIL;
 
@@ -256,24 +306,48 @@ export default function Settings() {
         <p className="mt-1 text-sm text-slate-500">Signed in as {user?.email}</p>
       </div>
 
+      <Section title="Your name" description="Shown in the greeting on your dashboard.">
+        {isDemo && (
+          <p className="mb-3 max-w-md rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
+            The shared demo account's name can't be changed.
+          </p>
+        )}
+        <NameForm disabled={isDemo} />
+      </Section>
+
       <Section title="Appearance" description="Light, dark, or follow your device's setting.">
         <ThemePicker />
       </Section>
 
       <Section
         title="Currency"
-        description="How amounts are shown on this device. Amounts aren't converted, only displayed differently."
+        description="Amounts are stored in naira and converted at today's exchange rate. Amounts you type are in this currency. Saved on this device."
       >
         <Select
           ariaLabel="Currency"
           className="max-w-md"
           value={currency}
-          onChange={(code) => {
-            setCurrency(code);
-            toast.success(`Amounts now shown in ${code}`);
+          onChange={async (code) => {
+            setSwitching(true);
+            const ok = await setCurrency(code);
+            setSwitching(false);
+            if (ok) toast.success(`Amounts now shown in ${code}`);
+            else toast.error("Couldn't load exchange rates, so amounts stay in naira. Try again in a moment.");
           }}
           options={CURRENCIES.map((c) => ({ value: c.code, label: c.label }))}
         />
+        {switching && <p className="mt-2 text-sm text-slate-500">Loading exchange rates...</p>}
+        {ratesFailed && !switching && (
+          <p className="mt-2 max-w-md rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
+            Couldn't load exchange rates for {getChosenCurrency()}, so amounts are shown in naira for now.
+          </p>
+        )}
+        <p className="mt-3 text-xs text-slate-500">
+          <a href="https://www.exchangerate-api.com" target="_blank" rel="noreferrer" className="underline hover:text-slate-700">
+            Rates by Exchange Rate API
+          </a>
+          , updated daily.
+        </p>
       </Section>
 
       <Section title="Password" description="Use at least 8 characters.">
@@ -281,7 +355,7 @@ export default function Settings() {
         <PasswordForm disabled={isDemo} />
       </Section>
 
-      <Section title="Your data" description="Download every transaction as a CSV file, ready for Excel or Google Sheets.">
+      <Section title="Your data" description="Download every transaction as a CSV file, ready for Excel or Google Sheets. Exported amounts are in naira.">
         <button
           type="button"
           onClick={exportAll}

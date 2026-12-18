@@ -36,21 +36,21 @@ function Logo({ light = false }: { light?: boolean }) {
 // the brand panel beside the form on large screens
 function BrandPanel() {
   return (
-    <aside className="relative hidden overflow-hidden bg-gradient-to-br from-blue-600 via-blue-700 to-indigo-800 p-12 text-white lg:flex lg:flex-col lg:justify-between">
+    <aside className="relative hidden overflow-hidden bg-gradient-to-br from-blue-600 via-blue-700 to-indigo-800 p-10 text-white lg:flex lg:flex-col lg:justify-between xl:p-12">
       <div aria-hidden className="absolute -top-24 -right-24 h-80 w-80 rounded-full bg-white/10 blur-3xl" />
       <div aria-hidden className="absolute -bottom-32 -left-20 h-80 w-80 rounded-full bg-indigo-400/20 blur-3xl" />
 
       <Logo light />
 
-      <div className="relative max-w-md space-y-8">
+      <div className="relative max-w-md space-y-7">
         <div>
-          <h2 className="text-4xl leading-tight font-semibold">Know where your money goes.</h2>
+          <h2 className="text-4xl mt-2 leading-tight font-semibold">Know where your money goes.</h2>
           <p className="mt-3 text-blue-100">
             Track income and spending, set budgets, and see your month at a glance.
           </p>
         </div>
 
-        <ul className="space-y-4">
+        <ul className="space-y-3">
           {features.map(({ icon: Icon, title, text }) => (
             <li key={title} className="flex gap-3">
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/15">
@@ -75,7 +75,6 @@ function BrandPanel() {
         </div>
       </div>
 
-      <p className="relative text-xs text-blue-200">Built with React, TypeScript, Express and PostgreSQL.</p>
     </aside>
   );
 }
@@ -85,6 +84,7 @@ export default function Login() {
   const navigate = useNavigate();
   const expired = useSearchParams()[0].get("expired") === "1";
   const [mode, setMode] = useState<Mode>("login");
+  const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -93,7 +93,7 @@ export default function Login() {
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    run(() => (mode === "login" ? login(email, password) : register(email, password)));
+    run(() => (mode === "login" ? login(email, password) : register(email, password, name.trim())));
   }
 
   async function run(action: () => Promise<void>) {
@@ -119,16 +119,18 @@ export default function Login() {
   }
 
   return (
-    <div className="grid min-h-screen bg-slate-50 lg:grid-cols-2">
+    // exactly one screen high; only on screens too short for the form does the form side scroll
+    <div className="grid h-dvh overflow-hidden bg-slate-50 lg:grid-cols-2">
       <BrandPanel />
 
-      <main className="relative flex items-center justify-center px-4 py-12 sm:px-6">
+      <main className="relative flex overflow-y-auto px-4 py-6 sm:px-6">
         <div className="absolute top-4 right-4">
           <ThemeToggle />
         </div>
 
-        <div className="w-full max-w-sm">
-          <div className="mb-8 lg:hidden">
+        {/* m-auto centres the form, and still lets it scroll from the top when it doesn't fit */}
+        <div className="m-auto w-full max-w-sm">
+          <div className="mb-6 lg:hidden">
             <Logo />
           </div>
 
@@ -149,7 +151,7 @@ export default function Login() {
           <div
             role="radiogroup"
             aria-label="Log in or sign up"
-            className="relative mt-6 grid grid-cols-2 rounded-lg bg-slate-100 p-1"
+            className="relative mt-5 grid grid-cols-2 rounded-lg bg-slate-100 p-1"
           >
             <span
               aria-hidden
@@ -173,7 +175,23 @@ export default function Login() {
             ))}
           </div>
 
-          <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+          <form onSubmit={handleSubmit} className="mt-5 space-y-3.5">
+            {mode === "register" && (
+              <label className="block text-sm font-medium text-slate-700">
+                Name
+                <input
+                  type="text"
+                  autoComplete="name"
+                  placeholder="What should we call you?"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  required
+                  maxLength={50}
+                  className={`${inputClass} mt-1`}
+                />
+              </label>
+            )}
+
             <label className="block text-sm font-medium text-slate-700">
               Email
               <input
@@ -222,7 +240,7 @@ export default function Login() {
             </button>
           </form>
 
-          <div className="my-6 flex items-center gap-3 text-xs text-slate-400">
+          <div className="my-5 flex items-center gap-3 text-xs text-slate-400">
             <span className="h-px flex-1 bg-slate-200" />
             or
             <span className="h-px flex-1 bg-slate-200" />

@@ -1,6 +1,9 @@
 import { DEFAULT_CURRENCY } from "../config";
+import { api } from "./api";
 
-// Currencies offered in Settings. Only how amounts are shown changes; nothing is converted.
+// Currencies offered in Settings. Every amount is stored in naira; when another currency is chosen,
+// amounts are converted with daily exchange rates for display, and typed amounts are converted
+// back to naira before they're saved.
 export const CURRENCIES = [
   { code: "NGN", label: "Nigerian naira (₦)" },
   { code: "USD", label: "US dollar ($)" },
@@ -12,42 +15,102 @@ export const CURRENCIES = [
   { code: "CAD", label: "Canadian dollar (CA$)" },
 ] as const;
 
+const BASE = "NGN";
 const STORAGE_KEY = "currency";
 
-function loadCurrency(): string {
+type RatesStatus = "idle" | "loading" | "ready" | "failed";
+
+function loadChoice(): string {
   const saved = localStorage.getItem(STORAGE_KEY);
   return CURRENCIES.some((c) => c.code === saved) ? saved! : DEFAULT_CURRENCY;
 }
 
+// whole amounts without decimals (₦5,000), anything else with exactly two ($72.10, not $72.1)
 function makeFormatter(code: string) {
-  return new Intl.NumberFormat("en", {
-    style: "currency",
-    currency: code,
-    currencyDisplay: code === "CAD" ? "symbol" : "narrowSymbol", // "CA$", so it isn't mistaken for US dollars
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 2,
-  });
+  const options = (digits: number) =>
+    new Intl.NumberFormat("en", {
+      style: "currency",
+      currency: code,
+      currencyDisplay: code === "CAD" ? "symbol" : "narrowSymbol", // "CA$", so it isn't mistaken for US dollars
+      minimumFractionDigits: digits,
+      maximumFractionDigits: 2,
+    });
+  const whole = options(0);
+  const cents = options(2);
+  return { format: (n: number) => (Math.round(n * 100) % 100 === 0 ? whole : cents).format(n) };
 }
 
-let currency = loadCurrency();
+// what the user picked, and what is actually shown: naira until the rates have loaded
+let chosen = loadChoice();
+let currency = BASE;
+let rate = 1; // units of `currency` per naira
+let rates: Record<string, number> | null = null;
+let status: RatesStatus = "idle";
 let money = makeFormatter(currency);
 const listeners = new Set<() => void>();
 
-export const formatMoney = (n: number) => money.format(n);
+function apply(code: string) {
+  const next = code === BASE || !rates?.[code] ? BASE : code;
+  currency = next;
+  rate = next === BASE ? 1 : rates![next];
+  money = makeFormatter(next);
+  listeners.forEach((l) => l());
+}
 
-// For useSyncExternalStore: App re-renders the pages when the currency changes.
+let pending: Promise<boolean> | null = null;
+function loadRates(): Promise<boolean> {
+  if (rates) return Promise.resolve(true);
+  if (pending) return pending;
+  status = "loading";
+  pending = api
+    .get<{ rates: Record<string, number> }>("/rates")
+    .then(({ data }) => {
+      rates = data.rates;
+      status = "ready";
+      return true;
+    })
+    .catch(() => {
+      status = "failed";
+      return false;
+    })
+    .finally(() => {
+      pending = null;
+    });
+  return pending;
+}
+
+// naira amount -> the chosen currency, formatted
+export const formatMoney = (naira: number) => money.format(naira * rate);
+// naira amount -> a plain number in the chosen currency (chart axes, prefilling forms)
+export const toDisplay = (naira: number) => Math.round(naira * rate * 100) / 100;
+// an amount typed in the chosen currency -> naira, to 2 decimal places
+export const toNaira = (amount: number) => Math.round((amount / rate) * 100) / 100;
+export const isConverted = () => currency !== BASE;
+
+// For useSyncExternalStore: App re-renders the pages when the shown currency changes.
 export const getCurrency = () => currency;
+export const getChosenCurrency = () => chosen;
+export const getRatesStatus = () => status;
 export function subscribeToCurrency(listener: () => void) {
   listeners.add(listener);
   return () => listeners.delete(listener);
 }
 
-export function setCurrency(code: string) {
-  currency = code;
-  money = makeFormatter(code);
+// Resolves to false when the rates couldn't be loaded; amounts then stay in naira.
+export async function setCurrency(code: string): Promise<boolean> {
+  chosen = code;
   localStorage.setItem(STORAGE_KEY, code);
-  listeners.forEach((l) => l());
+  if (code === BASE) {
+    apply(BASE);
+    return true;
+  }
+  const ok = await loadRates();
+  if (chosen === code) apply(ok ? code : BASE); // ignore an older choice that finished late
+  return ok;
 }
+
+// a saved choice other than naira: fetch the rates as soon as the app starts
+if (chosen !== BASE) void setCurrency(chosen);
 
 // null when there's no previous value to compare against
 export function percentChange(current: number, previous: number): number | null {

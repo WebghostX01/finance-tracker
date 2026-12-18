@@ -12,6 +12,47 @@ const deleteAccount = (token: string, body: object) =>
 
 const login = (email: string, password: string) => request(app).post("/auth/login").send({ email, password });
 
+const updateProfile = (token: string, body: object) =>
+  request(app).patch("/auth/profile").set("Authorization", `Bearer ${token}`).send(body);
+
+describe("PATCH /auth/profile", () => {
+  it("sets the name, which login then returns", async () => {
+    const { token } = await signUp("ada@example.com", "password123");
+
+    const res = await updateProfile(token, { name: " Ada " });
+
+    expect(res.status).toBe(200);
+    expect(res.body.user).toEqual({ id: expect.any(Number), email: "ada@example.com", name: "Ada" });
+    expect((await login("ada@example.com", "password123")).body.user.name).toBe("Ada");
+  });
+
+  it.each([["blank", ""], ["too long", "x".repeat(51)], ["missing", undefined]])(
+    "refuses a name that is %s",
+    async (_label, name) => {
+      const { token } = await signUp("ada@example.com");
+      expect((await updateProfile(token, { name })).status).toBe(400);
+    }
+  );
+
+  it("only changes the signed-in user", async () => {
+    const ada = await signUp("ada@example.com", "password123");
+    await signUp("bob@example.com", "password123");
+
+    await updateProfile(ada.token, { name: "Ada" });
+
+    expect((await login("bob@example.com", "password123")).body.user.name).toBeNull();
+  });
+
+  it("refuses to rename the demo account", async () => {
+    const { token } = await signUp(DEMO_EMAIL, "demo1234");
+    expect((await updateProfile(token, { name: "Hacked" })).status).toBe(403);
+  });
+
+  it("requires a token", async () => {
+    expect((await request(app).patch("/auth/profile").send({ name: "Ada" })).status).toBe(401);
+  });
+});
+
 describe("PUT /auth/password", () => {
   it("changes the password: the new one logs in, the old one doesn't", async () => {
     const { token } = await signUp("ada@example.com", "password123");

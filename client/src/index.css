@@ -59,6 +59,17 @@
   --color-blue-600: oklch(64% 0.19 262); /* links stay readable on dark cards */
 }
 
+/* Recharts draws its SVG parts with fixed colours; CSS beats SVG attributes, so these follow the theme */
+.recharts-tooltip-cursor {
+  fill: var(--color-slate-100);
+}
+.recharts-cartesian-grid line {
+  stroke: var(--color-slate-200);
+}
+.recharts-cartesian-axis-tick-value {
+  fill: var(--color-slate-500);
+}
+
 @layer base {
   html {
     font-feature-settings: "cv11"; /* Inter's single-storey a, a little friendlier */
@@ -104,6 +115,23 @@
   select,
   textarea {
     font-size: 16px;
+  }
+}
+
+/* iPhone Safari draws date fields natively: taller, wider than their column and centred.
+   Plain styling makes them match the other inputs. -webkit-touch-callout exists only on iOS,
+   so desktop browsers keep their calendar button. */
+@supports (-webkit-touch-callout: none) {
+  input[type="date"] {
+    -webkit-appearance: none;
+    appearance: none;
+    min-width: 0;
+    display: block;
+  }
+  input[type="date"]::-webkit-date-and-time-value {
+    text-align: left;
+    margin: 0;
+    min-height: 1.25em; /* keeps the height when the field is empty */
   }
 }
 

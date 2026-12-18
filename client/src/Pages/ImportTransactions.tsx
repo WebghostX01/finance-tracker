@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import axios from "axios";
 import { ArrowLeft, CheckCircle2, FileUp, Lock } from "lucide-react";
 import { api } from "../lib/api";
-import { formatMoney } from "../lib/format";
+import { formatMoney, getCurrency, isConverted, toNaira } from "../lib/format";
 import {
   guessMapping,
   toImportRows,
@@ -105,6 +105,10 @@ export default function ImportTransactions() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
+  // Trackr's own exports are in naira, whatever currency is on screen; other files are read in it
+  const isTrackrExport = headers.map((h) => h.trim().toLowerCase()).join(",") === "date,type,category,amount,note";
+  const convertAmounts = isConverted() && !isTrackrExport;
+
   const update = (changes: Partial<Mapping>) => setMapping((m) => (m ? { ...m, ...changes } : m));
 
   // read a CSV, Excel or PDF file (optionally with a PDF password or a chosen Excel sheet)
@@ -144,7 +148,9 @@ export default function ImportTransactions() {
 
   async function preview() {
     if (!mapping) return;
-    const mapped = toImportRows(records, mapping);
+    const mapped = toImportRows(records, mapping).map((r) =>
+      convertAmounts && r.amount !== null ? { ...r, amount: toNaira(r.amount) } : r
+    );
     setBusy(true);
     setError("");
     try {
@@ -289,6 +295,13 @@ export default function ImportTransactions() {
           <p className="text-sm text-slate-600">
             <strong>{file?.name}</strong>: {records.length} rows. We've guessed which column is which; check and adjust.
           </p>
+
+          {convertAmounts && (
+            <p className="rounded-lg bg-blue-50 px-4 py-3 text-sm text-slate-700">
+              Amounts in this file are read as <strong>{getCurrency()}</strong>, the currency you've chosen in Settings,
+              and converted to naira at today's rate.
+            </p>
+          )}
 
           {statement?.kind === "pdf" && (
             <p className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800">

@@ -13,17 +13,32 @@ const credentials = z.object({
   password: z.string().min(8),
 });
 
+const name = z.string().trim().min(1).max(50);
+
+// the sign-up form always sends a name; the API also accepts none, like accounts made before names
+const registration = credentials.extend({ name: name.optional() });
+
+// what the web app keeps about the signed-in user
+function publicUser(user: { id: number; email: string; name: string | null }) {
+  return { id: user.id, email: user.email, name: user.name };
+}
+
 function signToken(userId: number) {
   return jwt.sign({ userId }, process.env.JWT_SECRET!, { expiresIn: "7d" });
 }
 
 router.post("/register", async (req, res) => {
-  const parsed = credentials.safeParse(req.body);
+  const parsed = registration.safeParse(req.body);
   if (!parsed.success) {
-    res.status(400).json({ error: "Valid email and a password of 8+ characters required" });
+    const nameProblem = parsed.error.issues.some((i) => i.path[0] === "name");
+    res.status(400).json({
+      error: nameProblem
+        ? "Enter your name (up to 50 characters)"
+        : "Valid email and a password of 8+ characters required",
+    });
     return;
   }
-  const { email, password } = parsed.data;
+  const { email, password, name } = parsed.data;
 
   const existing = await prisma.user.findUnique({ where: { email } });
   if (existing) {
@@ -32,9 +47,9 @@ router.post("/register", async (req, res) => {
   }
 
   const passwordHash = await bcrypt.hash(password, 10);
-  const user = await prisma.user.create({ data: { email, passwordHash } });
+  const user = await prisma.user.create({ data: { email, name: name ?? null, passwordHash } });
 
-  res.status(201).json({ token: signToken(user.id), user: { id: user.id, email: user.email } });
+  res.status(201).json({ token: signToken(user.id), user: publicUser(user) });
 });
 
 router.post("/login", async (req, res) => {
@@ -52,7 +67,7 @@ router.post("/login", async (req, res) => {
     return;
   }
 
-  res.json({ token: signToken(user.id), user: { id: user.id, email: user.email } });
+  res.json({ token: signToken(user.id), user: publicUser(user) });
 });
 
 // The signed-in user, after checking their password. Answers with 400 rather than 401 for a wrong
@@ -69,6 +84,27 @@ async function checkPassword(userId: number, password: string) {
 const passwordChange = z.object({
   currentPassword: z.string().min(1),
   newPassword: z.string().min(8),
+});
+
+// UPDATE PROFILE (the name shown on the dashboard)
+router.patch("/profile", requireAuth, async (req, res) => {
+  const userId = (req as AuthRequest).userId!;
+  const parsed = z.object({ name }).safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "Enter your name (up to 50 characters)" });
+    return;
+  }
+  const user = await prisma.user.findUnique({ where: { id: userId } });
+  if (!user) {
+    res.status(404).json({ error: "Account not found" });
+    return;
+  }
+  if (user.email === DEMO_EMAIL) {
+    res.status(403).json({ error: "The demo account can't be changed" });
+    return;
+  }
+  const updated = await prisma.user.update({ where: { id: userId }, data: { name: parsed.data.name } });
+  res.json({ user: publicUser(updated) });
 });
 
 // CHANGE PASSWORD

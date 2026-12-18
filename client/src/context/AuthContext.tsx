@@ -14,11 +14,15 @@ function loadUser(): User | null {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(loadUser);
 
-  async function authenticate(path: "login" | "register", email: string, password: string) {
-    const { data } = await api.post(`/auth/${path}`, { email, password });
+  function updateUser(next: User) {
+    localStorage.setItem("user", JSON.stringify(next));
+    setUser(next);
+  }
+
+  async function authenticate(path: "login" | "register", body: Record<string, string>) {
+    const { data } = await api.post(`/auth/${path}`, body);
     localStorage.setItem("token", data.token);
-    localStorage.setItem("user", JSON.stringify(data.user));
-    setUser(data.user);
+    updateUser(data.user);
   }
 
   function logout() {
@@ -31,8 +35,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     <AuthContext.Provider
       value={{
         user,
-        login: (email, password) => authenticate("login", email, password),
-        register: (email, password) => authenticate("register", email, password),
+        login: (email, password) => authenticate("login", { email, password }),
+        register: (email, password, name) => authenticate("register", { email, password, name }),
+        updateUser,
         logout,
       }}
     >

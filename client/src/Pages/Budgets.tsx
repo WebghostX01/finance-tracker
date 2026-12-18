@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import axios from "axios";
 import { api } from "../lib/api";
+import { getCurrency, isConverted, toDisplay, toNaira } from "../lib/format";
 import { useApiGet } from "../hooks/useApiGet";
 import BudgetProgress from "../components/BudgetProgress";
 import { useToast } from "../context/useToast";
@@ -14,7 +15,8 @@ function errorMessage(err: unknown) {
 }
 
 function BudgetRow({ category, budget, onSaved }: { category: Category; budget?: Budget; onSaved: () => void }) {
-  const current = category.monthlyBudget === null ? "" : String(Number(category.monthlyBudget));
+  // shown and typed in the currency on screen; saved in naira
+  const current = category.monthlyBudget === null ? "" : String(toDisplay(Number(category.monthlyBudget)));
   const [value, setValue] = useState(current);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -36,7 +38,7 @@ function BudgetRow({ category, budget, onSaved }: { category: Category; budget?:
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    save(Number(value));
+    save(toNaira(Number(value)));
   }
 
   return (
@@ -45,6 +47,7 @@ function BudgetRow({ category, budget, onSaved }: { category: Category; budget?:
         <span className="min-w-32 flex-1 font-medium text-slate-900">{category.name}</span>
         <label className="sr-only" htmlFor={`budget-${category.id}`}>
           Monthly budget for {category.name}
+          {isConverted() && ` (${getCurrency()})`}
         </label>
         <input
           id={`budget-${category.id}`}

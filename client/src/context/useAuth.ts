@@ -1,11 +1,13 @@
 import { createContext, useContext } from "react";
 
-export type User = { id: number; email: string };
+// name is null for accounts made before sign-up asked for one
+export type User = { id: number; email: string; name?: string | null };
 
 export type AuthContextType = {
   user: User | null;
   login: (email: string, password: string) => Promise<void>;
-  register: (email: string, password: string) => Promise<void>;
+  register: (email: string, password: string, name: string) => Promise<void>;
+  updateUser: (user: User) => void;
   logout: () => void;
 };
 

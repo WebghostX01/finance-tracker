@@ -8,8 +8,28 @@ describe("POST /auth/register", () => {
 
     expect(res.status).toBe(201);
     expect(res.body.token).toEqual(expect.any(String));
-    expect(res.body.user).toEqual({ id: expect.any(Number), email: "ada@example.com" });
+    expect(res.body.user).toEqual({ id: expect.any(Number), email: "ada@example.com", name: null });
     expect(res.body.user).not.toHaveProperty("passwordHash");
+  });
+
+  it("saves the name, trimmed, and returns it on sign-up and login", async () => {
+    const res = await request(app)
+      .post("/auth/register")
+      .send({ email: "ada@example.com", password: "password123", name: "  Ada Lovelace " });
+    expect(res.status).toBe(201);
+    expect(res.body.user.name).toBe("Ada Lovelace");
+
+    const login = await request(app).post("/auth/login").send({ email: "ada@example.com", password: "password123" });
+    expect(login.body.user).toEqual({ id: res.body.user.id, email: "ada@example.com", name: "Ada Lovelace" });
+  });
+
+  it.each([
+    ["blank", "   "],
+    ["longer than 50 characters", "x".repeat(51)],
+  ])("rejects a name that is %s", async (_label, name) => {
+    const res = await request(app).post("/auth/register").send({ email: "ada@example.com", password: "password123", name });
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe("Enter your name (up to 50 characters)");
   });
 
   it("rejects an email that is already registered, whatever its case", async () => {

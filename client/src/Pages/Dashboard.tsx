@@ -55,7 +55,8 @@ export default function Dashboard() {
   const budgets = budgetData?.budgets;
   const overBudget = budgets?.filter((b) => b.status === "over") ?? [];
 
-  const name = user?.email.split("@")[0];
+  // first name; accounts made before sign-up asked for a name fall back to the email
+  const name = user?.name?.trim().split(/\s+/)[0] || user?.email.split("@")[0];
   const monthLabel = new Date().toLocaleDateString("en-US", { month: "long", year: "numeric" });
 
   const burnRate = data && data.income > 0 ? (data.expenses / data.income) * 100 : null;

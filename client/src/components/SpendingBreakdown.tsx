@@ -2,6 +2,18 @@ import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 import { formatMoney } from "../lib/format";
 import type { Summary } from "../types";
 
+// theme colours: CSS variables, so the tooltip follows light and dark mode
+const tooltipStyle = {
+  contentStyle: {
+    backgroundColor: "var(--color-surface)",
+    border: "1px solid var(--color-slate-200)",
+    borderRadius: "0.5rem",
+    boxShadow: "0 4px 12px rgb(0 0 0 / 0.12)",
+    fontSize: "0.8125rem",
+  },
+  labelStyle: { color: "var(--color-slate-900)", fontWeight: 600, marginBottom: "0.25rem" },
+};
+
 const COLORS = ["#2563eb", "#16a34a", "#f59e0b", "#ec4899", "#8b5cf6", "#94a3b8"];
 
 export default function SpendingBreakdown({ data }: { data: Summary["byCategory"] }) {
@@ -37,7 +49,11 @@ export default function SpendingBreakdown({ data }: { data: Summary["byCategory"
                 <Cell key={s.categoryId} fill={COLORS[i % COLORS.length]} />
               ))}
             </Pie>
-            <Tooltip formatter={(value) => formatMoney(Number(value))} />
+            <Tooltip
+              formatter={(value) => formatMoney(Number(value))}
+              {...tooltipStyle}
+              itemStyle={{ color: "var(--color-slate-700)" }}
+            />
           </PieChart>
         </ResponsiveContainer>
 

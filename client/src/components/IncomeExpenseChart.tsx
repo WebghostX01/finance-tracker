@@ -1,8 +1,20 @@
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { formatMoney } from "../lib/format";
+import { formatMoney, toDisplay } from "../lib/format";
 import type { MonthlyPoint } from "../types";
 
 const compact = new Intl.NumberFormat("en", { notation: "compact" });
+
+// theme colours: CSS variables, so the tooltip follows light and dark mode
+const tooltipStyle = {
+  contentStyle: {
+    backgroundColor: "var(--color-surface)",
+    border: "1px solid var(--color-slate-200)",
+    borderRadius: "0.5rem",
+    boxShadow: "0 4px 12px rgb(0 0 0 / 0.12)",
+    fontSize: "0.8125rem",
+  },
+  labelStyle: { color: "var(--color-slate-900)", fontWeight: 600, marginBottom: "0.25rem" },
+};
 
 function monthLabel(month: string) {
   return new Date(`${month}-01T00:00:00Z`).toLocaleDateString("en-US", {
@@ -28,16 +40,16 @@ export default function IncomeExpenseChart({ data }: { data: MonthlyPoint[] }) {
     <div className="h-full min-h-64">
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={chartData} barGap={4}>
-          <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
+          <CartesianGrid strokeDasharray="3 3" vertical={false} />
           <XAxis dataKey="label" tickLine={false} axisLine={false} fontSize={12} />
           <YAxis
             tickLine={false}
             axisLine={false}
             fontSize={12}
             width={48}
-            tickFormatter={(v) => compact.format(Number(v))}
+            tickFormatter={(v) => compact.format(toDisplay(Number(v)))}
           />
-          <Tooltip formatter={(value) => formatMoney(Number(value))} cursor={{ fill: "#f1f5f9" }} />
+          <Tooltip formatter={(value) => formatMoney(Number(value))} {...tooltipStyle} />
           <Legend iconType="circle" />
           <Bar dataKey="income" name="Income" fill="#22c55e" radius={[4, 4, 0, 0]} />
           <Bar dataKey="expenses" name="Expenses" fill="#f87171" radius={[4, 4, 0, 0]} />

@@ -3,6 +3,7 @@
 //   npm run seed
 import bcrypt from "bcrypt";
 import { prisma } from "../src/lib/prisma.js";
+import { catchUp } from "../src/lib/recurring.js";
 
 export const DEMO_EMAIL = "demo@trackr.app";
 export const DEMO_PASSWORD = "demo1234";
@@ -19,13 +20,18 @@ const pick = <T>(items: readonly T[]) => items[Math.floor(rand() * items.length)
 
 type Entry = { category: string; type: "INCOME" | "EXPENSE"; amount: number; day: number; note?: string };
 
-// what a typical month looks like
+// Recurring rules, started at the beginning of the demo period. Their transactions are created by
+// the same catch-up code the API runs, so the demo exercises the real path.
+const recurringRules: Entry[] = [
+  { category: "Salary", type: "INCOME", amount: 450_000, day: 1, note: "Monthly salary" },
+  { category: "Rent", type: "EXPENSE", amount: 120_000, day: 1, note: "Apartment rent" },
+  { category: "Data & Airtime", type: "EXPENSE", amount: 8_000, day: 3, note: "Monthly data bundle" },
+];
+
+// the rest of a typical month
 function monthEntries(): Entry[] {
   const entries: Entry[] = [
-    { category: "Salary", type: "INCOME", amount: 450_000, day: 1, note: "Monthly salary" },
-    { category: "Rent", type: "EXPENSE", amount: 120_000, day: 1, note: "Apartment rent" },
     { category: "Utilities", type: "EXPENSE", amount: between(12_000, 22_000), day: 5, note: "Electricity token" },
-    { category: "Data & Airtime", type: "EXPENSE", amount: between(6_000, 10_000), day: 3, note: "Monthly data bundle" },
   ];
 
   if (rand() < 0.6) {
@@ -97,6 +103,7 @@ async function main() {
   if (existing) {
     await prisma.$transaction([
       prisma.transaction.deleteMany({ where: { userId: existing.id } }),
+      prisma.recurringTransaction.deleteMany({ where: { userId: existing.id } }),
       prisma.category.deleteMany({ where: { userId: existing.id } }),
       prisma.user.delete({ where: { id: existing.id } }),
     ]);
@@ -111,6 +118,31 @@ async function main() {
   const categoryIds = new Map<string, number>();
   const rows = [];
 
+  async function categoryFor(name: string) {
+    let id = categoryIds.get(name);
+    if (id === undefined) {
+      id = (await prisma.category.create({ data: { name, userId: user.id } })).id;
+      categoryIds.set(name, id);
+    }
+    return id;
+  }
+
+  for (const rule of recurringRules) {
+    const startDate = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - (MONTHS - 1), rule.day));
+    await prisma.recurringTransaction.create({
+      data: {
+        userId: user.id,
+        categoryId: await categoryFor(rule.category),
+        type: rule.type,
+        amount: rule.amount,
+        note: rule.note ?? null,
+        frequency: "MONTHLY",
+        startDate,
+        nextDate: startDate,
+      },
+    });
+  }
+
   for (let monthsAgo = MONTHS - 1; monthsAgo >= 0; monthsAgo--) {
     const year = now.getUTCFullYear();
     const month = now.getUTCMonth() - monthsAgo; // Date.UTC handles negative months
@@ -119,16 +151,9 @@ async function main() {
       const date = new Date(Date.UTC(year, month, entry.day));
       if (date.getTime() > today) continue; // nothing in the future
 
-      let categoryId = categoryIds.get(entry.category);
-      if (categoryId === undefined) {
-        const category = await prisma.category.create({ data: { name: entry.category, userId: user.id } });
-        categoryId = category.id;
-        categoryIds.set(entry.category, categoryId);
-      }
-
       rows.push({
         userId: user.id,
-        categoryId,
+        categoryId: await categoryFor(entry.category),
         type: entry.type,
         amount: entry.amount,
         date,
@@ -138,6 +163,8 @@ async function main() {
   }
 
   await prisma.transaction.createMany({ data: rows });
+  await catchUp(user.id); // creates the recurring rules' transactions up to today
+  const total = await prisma.transaction.count({ where: { userId: user.id } });
 
   // Budgets, sized from this month's actual spending so the demo always shows every state:
   // Food on track, Transport close to its limit, Entertainment over.
@@ -159,8 +186,8 @@ async function main() {
   }
 
   console.log(
-    `Seeded ${DEMO_EMAIL} with ${rows.length} transactions across ${categoryIds.size} categories, ` +
-      `and ${budgetTargets.length} budgets.`
+    `Seeded ${DEMO_EMAIL} with ${total} transactions across ${categoryIds.size} categories, ` +
+      `${recurringRules.length} recurring rules and ${budgetTargets.length} budgets.`
   );
 }
 

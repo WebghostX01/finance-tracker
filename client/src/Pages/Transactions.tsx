@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Download, Pencil, Plus, Trash2, Upload } from "lucide-react";
+import { Download, Pencil, Plus, Repeat, Trash2, Upload } from "lucide-react";
 import { api } from "../lib/api";
 import { formatMoney } from "../lib/format";
 import TransactionModal from "../components/TransactionsModal";
@@ -144,6 +144,16 @@ export default function Transactions() {
                   <p className="mt-0.5 flex items-center gap-2 text-xs text-slate-500">
                     <span className="rounded bg-slate-100 px-1.5 py-0.5">{t.category.name}</span>
                     {formatDate(t.date)}
+                    {t.recurringId !== null && (
+                      <Link
+                        to="/recurring"
+                        title="Added by a recurring transaction"
+                        aria-label="Recurring"
+                        className="text-slate-400 hover:text-slate-600"
+                      >
+                        <Repeat size={12} />
+                      </Link>
+                    )}
                   </p>
                 </div>
 

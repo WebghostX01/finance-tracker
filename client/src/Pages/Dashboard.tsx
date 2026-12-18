@@ -1,4 +1,4 @@
-import { AlertTriangle, ArrowDownCircle, ArrowUpCircle, BarChart3, PieChart, PiggyBank, Plus, Target, Wallet } from "lucide-react";
+import { AlertTriangle, ArrowDownCircle, ArrowUpCircle, BarChart3, CalendarClock, PieChart, PiggyBank, Plus, Target, Wallet } from "lucide-react";
 import { Link } from "react-router-dom";
 import BudgetProgress from "../components/BudgetProgress";
 import { useApiGet } from "../hooks/useApiGet";
@@ -10,7 +10,8 @@ import { useMonthly } from "../hooks/useMonthly";
 import { formatMoney, percentChange } from "../lib/format";
 import { useState } from "react";
 import TransactionModal from "../components/TransactionsModal";
-import type { BudgetsResponse, TransactionType } from "../types";
+import type { BudgetsResponse, RecurringRule, TransactionType } from "../types";
+import UpcomingRecurring from "../components/UpcomingRecurring";
 import IncomeExpenseChart from "../components/IncomeExpenseChart";
 import SpendingBreakdown from "../components/SpendingBreakdown";
 
@@ -50,6 +51,7 @@ export default function Dashboard() {
   const [modalType, setModalType] = useState<TransactionType | null>(null);
   const { data: monthly, refetch: refetchMonthly } = useMonthly();
   const { data: budgetData, refetch: refetchBudgets } = useApiGet<BudgetsResponse>("/budgets");
+  const { data: recurring, refetch: refetchRecurring } = useApiGet<RecurringRule[]>("/recurring");
   const budgets = budgetData?.budgets;
   const overBudget = budgets?.filter((b) => b.status === "over") ?? [];
 
@@ -171,31 +173,37 @@ export default function Dashboard() {
         </Card>
     </div>
 
-      {/* budgets */}
-      <Card title="Budgets this month" icon={<Target size={16} />}>
-        {!budgets ? (
-          <Placeholder className="h-16 w-full" />
-        ) : budgets.length === 0 ? (
-          <p className="text-sm text-slate-500">
-            No budgets yet.{" "}
-            <Link to="/budgets" className="font-medium text-blue-600 hover:underline">
-              Set a monthly limit
-            </Link>{" "}
-            for a category to track your spending against it.
-          </p>
-        ) : (
-          <>
-            <div className="grid grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2">
-              {budgets.map((b) => (
-                <BudgetProgress key={b.categoryId} budget={b} />
-              ))}
-            </div>
-            <Link to="/budgets" className="mt-4 inline-block text-sm font-medium text-blue-600 hover:underline">
-              Manage budgets
-            </Link>
-          </>
-        )}
-      </Card>
+      {/* budgets + upcoming recurring */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <Card title="Budgets this month" icon={<Target size={16} />} className="lg:col-span-2">
+          {!budgets ? (
+            <Placeholder className="h-16 w-full" />
+          ) : budgets.length === 0 ? (
+            <p className="text-sm text-slate-500">
+              No budgets yet.{" "}
+              <Link to="/budgets" className="font-medium text-blue-600 hover:underline">
+                Set a monthly limit
+              </Link>{" "}
+              for a category to track your spending against it.
+            </p>
+          ) : (
+            <>
+              <div className="grid grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2">
+                {budgets.map((b) => (
+                  <BudgetProgress key={b.categoryId} budget={b} />
+                ))}
+              </div>
+              <Link to="/budgets" className="mt-4 inline-block text-sm font-medium text-blue-600 hover:underline">
+                Manage budgets
+              </Link>
+            </>
+          )}
+        </Card>
+
+        <Card title="Upcoming" icon={<CalendarClock size={16} />}>
+          {recurring ? <UpcomingRecurring rules={recurring} /> : <Placeholder className="h-16 w-full" />}
+        </Card>
+      </div>
 
       <TransactionModal
         open={modalType !== null}
@@ -205,6 +213,7 @@ export default function Dashboard() {
             refetch();
             refetchMonthly();
             refetchBudgets();
+            refetchRecurring();
         }}
       />
     </div>

@@ -23,6 +23,7 @@ Trackr is a full-stack web app for tracking income and expenses. It shows where 
 - **Budgets:** set a monthly spending limit per category and track it with progress bars. A bar turns amber at 80% and red at 100%, and the dashboard warns you when a category goes over budget.
 - **Statement import (CSV, Excel, PDF):** upload a bank statement and map its columns (dates in any common format, separate debit and credit columns or one signed amount). Account details above the table are skipped automatically, password-protected PDFs can be unlocked, and a preview flags duplicates and invalid rows before anything is saved. The file is read in the browser and never uploaded. Try it with the sample statement as [CSV](docs/sample-bank-statement.csv), [Excel](docs/sample-bank-statement.xlsx) or [PDF](docs/sample-bank-statement.pdf).
 - **CSV export:** download the transactions you are viewing, ready for Excel or Google Sheets.
+- **Recurring transactions:** set up rent, salary or subscriptions once (weekly, monthly or yearly, with an optional end date) and Trackr records them on each date. Pause, resume, edit or delete a rule at any time, mark any new transaction as repeating straight from the add form, and see what's coming up on the dashboard.
 - **Categories:** each user has their own and can create them while adding a transaction.
 - **Data isolation:** every query is scoped to the signed-in user, so no one can read or change anyone else's data. Automated tests check this.
 
@@ -50,10 +51,11 @@ server/
   src/app.ts                app setup, CORS, routes
   src/index.ts              starts the server
   src/middleware/auth.ts    checks the JWT and attaches userId to the request
-  src/routes/               auth, categories, transactions, summary
+  src/routes/               auth, categories, transactions, summary, budgets, recurring
+  src/lib/recurring.ts      date maths and catch-up for recurring transactions
   tests/                    API tests (Vitest + Supertest)
 client/
-  src/Pages/                Login, Dashboard, Transactions, Budgets, ImportTransactions
+  src/Pages/                Login, Dashboard, Transactions, Budgets, Recurring, ImportTransactions
   src/components/           cards, charts, transaction modal
   src/hooks/                useApiGet, useSummary, useMonthly (data fetching)
   src/lib/api.ts            axios instance that attaches the token
@@ -80,6 +82,11 @@ client/
 | DELETE | `/transactions/:id`             | Delete a transaction                                 |
 | GET    | `/summary?month=YYYY-MM`        | Totals, change vs previous month, spending by category |
 | GET    | `/summary/monthly?months=6`     | Income and expenses for each of the last N months    |
+| GET    | `/recurring`                    | List your recurring rules, with status and next date |
+| POST   | `/recurring`                    | Create a rule; occurrences up to today are added straight away |
+| PUT    | `/recurring/:id`                | Update a rule (applies from tomorrow)                |
+| PATCH  | `/recurring/:id`                | Pause (`{ paused: true }`) or resume from today      |
+| DELETE | `/recurring/:id`                | Delete a rule; transactions it created are kept      |
 
 Every route except `/auth/*` and `/health` requires an `Authorization: Bearer <token>` header.
 
@@ -94,6 +101,7 @@ Every route except `/auth/*` and `/health` requires an `Authorization: Bearer <t
 - **Statements are parsed in the browser, not on the server.** Bank statements are sensitive, so the raw file never leaves the device: CSV, Excel and PDF are all turned into the same rows client-side, and only the mapped transactions are sent. The server stays format-agnostic, and the large Excel and PDF libraries are loaded only when such a file is picked.
 - **PDF tables are rebuilt from text positions.** A PDF has no table inside it, only text placed at x/y coordinates. Trackr groups text into lines, finds the header line, assigns each piece to the column whose header sits above it, and joins wrapped descriptions onto their row. It works for text-based statements; scanned (image) PDFs are detected and the user is asked for a CSV or Excel file instead.
 - **Exports are safe to open in Excel.** Cells starting with `=`, `+`, `-` or `@` are prefixed with `'`, so a note like `=HYPERLINK(...)` can't run as a formula (CSV injection).
+- **Recurring transactions catch up on request instead of using a scheduler.** The API runs on Render's free plan, which sleeps when idle, so a nightly job can't be relied on. Before any request that reads transactions, the server creates the occurrences that have come due since the user's last visit (one indexed query when nothing is due). A unique constraint on (rule, date) makes it impossible for two simultaneous requests to create the same occurrence twice, and dates are always counted from the rule's start date, so "monthly on the 31st" lands on 28/29 Feb and is back on the 31st in March.
 - **A budget is a nullable column on `Category`, not a separate table.** Each category has at most one monthly limit, so a column is the simplest correct model. Spending against it is calculated when requested, never stored, so it can't go stale.
 
 ## Running locally
@@ -138,6 +146,7 @@ The API tests send real HTTP requests through Express to a real Postgres databas
 - sign-up and login
 - every transaction, category and summary endpoint, including validation
 - data isolation: one user can't see, edit or delete another user's data
+- recurring transactions: month-end and leap-year dates, catching up without duplicates (even with simultaneous requests), pause and resume, end dates, and edits that only change future occurrences
 
 The tests empty their database before each test, so they use a **separate** throwaway database, never the one in `DATABASE_URL`. If `TEST_DATABASE_URL` is missing, the same as `DATABASE_URL`, or points at a hosted Neon database, the tests refuse to run.
 
@@ -156,7 +165,7 @@ GitHub Actions runs all of these on every push and pull request, with the API te
 
 - [x] Monthly budgets per category with progress and alerts
 - [x] Statement import (CSV, Excel, PDF) and CSV export
-- [ ] Recurring transactions (rent, salary, subscriptions)
+- [x] Recurring transactions (rent, salary, subscriptions)
 - [ ] Rename and delete categories
 - [x] Automated API tests and CI
 

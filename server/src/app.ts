@@ -6,6 +6,9 @@ import transactionsRouter from "./routes/transactions.js";
 import summaryRouter from "./routes/summary.js";
 import budgetsRouter from "./routes/budgets.js";
 import importExportRouter from "./routes/importExport.js";
+import recurringRouter from "./routes/recurring.js";
+import { requireAuth } from "./middleware/auth.js";
+import { catchUpRecurring } from "./lib/recurring.js";
 
 // The Express app without app.listen(), so tests can import it directly.
 export function createApp() {
@@ -24,12 +27,16 @@ export function createApp() {
   // public
   app.use("/auth", authRouter);
 
+  // before anything that reads transactions: create recurring occurrences that have come due
+  app.use(["/transactions", "/summary", "/budgets"], requireAuth, catchUpRecurring);
+
   // each of these routers applies requireAuth itself
   app.use("/categories", categoriesRouter);
   app.use("/transactions", importExportRouter); // /transactions/export and /transactions/import
   app.use("/transactions", transactionsRouter);
   app.use("/summary", summaryRouter);
   app.use("/budgets", budgetsRouter);
+  app.use("/recurring", recurringRouter);
 
   return app;
 }

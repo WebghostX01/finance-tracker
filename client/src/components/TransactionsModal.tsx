@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import axios from "axios";
 import { X } from "lucide-react";
 import { api } from "../lib/api";
-import type { Category, Transaction, TransactionType } from "../types";
+import type { Category, Frequency, Transaction, TransactionType } from "../types";
 
 type Props = {
   open: boolean;
@@ -32,6 +32,7 @@ function TransactionForm({ defaultType, transaction, onClose, onSaved }: Omit<Pr
   const [note, setNote] = useState(transaction?.note ?? "");
   const [categoryId, setCategoryId] = useState(transaction ? String(transaction.categoryId) : "");
   const [newCategory, setNewCategory] = useState("");
+  const [repeat, setRepeat] = useState<Frequency | "">(""); // new transactions only
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -68,6 +69,8 @@ function TransactionForm({ defaultType, transaction, onClose, onSaved }: Omit<Pr
       };
 
       if (transaction) await api.put(`/transactions/${transaction.id}`, payload);
+      // a repeating one becomes a recurring rule, which creates this first transaction itself
+      else if (repeat) await api.post("/recurring", { ...payload, frequency: repeat, startDate: date });
       else await api.post("/transactions", payload);
 
       onSaved();
@@ -182,6 +185,27 @@ function TransactionForm({ defaultType, transaction, onClose, onSaved }: Omit<Pr
             className={`${inputClass} mt-1`}
           />
         </label>
+
+        {!transaction && (
+          <label className="block text-sm text-slate-600">
+            Repeat
+            <select
+              value={repeat}
+              onChange={(e) => setRepeat(e.target.value as Frequency | "")}
+              className={`${inputClass} mt-1 bg-white`}
+            >
+              <option value="">Doesn't repeat</option>
+              <option value="WEEKLY">Every week</option>
+              <option value="MONTHLY">Every month</option>
+              <option value="YEARLY">Every year</option>
+            </select>
+            {repeat && (
+              <span className="mt-1 block text-xs text-slate-500">
+                Trackr will add it on each date from then on. Manage it under Recurring.
+              </span>
+            )}
+          </label>
+        )}
 
         {error && <p className="text-sm text-red-600">{error}</p>}
 

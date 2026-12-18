@@ -38,6 +38,26 @@ export type Transaction = {
   note: string | null;
   categoryId: number;
   category: Category;
+  recurringId: number | null; // set when a recurring rule created it
+};
+
+export type Frequency = "WEEKLY" | "MONTHLY" | "YEARLY";
+
+export type RecurringStatus = "active" | "paused" | "ended";
+
+export type RecurringRule = {
+  id: number;
+  amount: string; // Prisma sends decimals as strings
+  type: TransactionType;
+  note: string | null;
+  frequency: Frequency;
+  startDate: string;
+  endDate: string | null;
+  paused: boolean;
+  nextDate: string | null; // next transaction still to be created; null once ended
+  categoryId: number;
+  category: Category;
+  status: RecurringStatus;
 };
 
 export type MonthlyPoint = { month: string; income: number; expenses: number };

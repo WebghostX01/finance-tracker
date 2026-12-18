@@ -7,6 +7,7 @@ import Dashboard from "../src/Pages/Dashboard";
 import Transactions from "../src/Pages/Transactions";
 import Budgets from "../src/Pages/Budgets";
 import ImportTransactions from "../src/Pages/ImportTransactions";
+import Recurring from "../src/Pages/Recurring";
 
 export default function App() {
   return (
@@ -25,6 +26,7 @@ export default function App() {
             <Route path="/transactions" element={<Transactions />} />
             <Route path="/budgets" element={<Budgets />} />
             <Route path="/import" element={<ImportTransactions />} />
+            <Route path="/recurring" element={<Recurring />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

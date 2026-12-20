@@ -29,6 +29,8 @@ test("in the add form, the Amount and Date fields line up and stay inside the di
   await signInAs(page, await newUser(request), "/transactions");
   await page.getByRole("button", { name: "Add transaction" }).click();
   const dialog = page.getByRole("dialog");
+  // measure once the dialog has finished zooming open, not part-way through
+  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
 
   const amount = await dialog.getByLabel(/^Amount/).boundingBox();
   const date = await dialog.getByLabel("Date").boundingBox();

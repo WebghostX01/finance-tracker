@@ -17,7 +17,8 @@ type Props = {
 
 const NEW = "__new__";
 const inputClass =
-  "w-full rounded-lg border border-slate-300 bg-surface px-3 py-2 text-sm outline-none focus:border-blue-500";
+  // block: sits right under its label, so a date field and a number field side by side line up
+  "block w-full rounded-lg border border-slate-300 bg-surface px-3 py-2 text-sm outline-none focus:border-blue-500";
 
 const frequencies = [
   { value: "WEEKLY", label: "Every week" },

@@ -39,7 +39,7 @@ Trackr is a full-stack web app for tracking income and expenses. It shows where 
 | Database | PostgreSQL (Neon), Prisma ORM 7                                    |
 | Auth     | JWT (`jsonwebtoken`), `bcrypt`                                     |
 | Import   | PapaParse (CSV), SheetJS (Excel), pdf.js (PDF)                     |
-| Testing  | Vitest, Supertest, GitHub Actions                                  |
+| Testing  | Vitest, Supertest, Playwright (end-to-end), GitHub Actions         |
 
 ## Architecture
 
@@ -65,6 +65,9 @@ client/
   src/lib/readStatement.ts  reads CSV / Excel / PDF into rows, finds the header row
   src/lib/pdfTable.ts       rebuilds a statement table from positioned PDF text
   src/lib/importMapping.ts  guesses columns, parses bank dates and amounts
+e2e/
+  tests/                    end-to-end tests in a real browser (Playwright)
+  playwright.config.ts      starts the API and the built web app for the run
 ```
 
 ### API
@@ -175,7 +178,31 @@ npm test
 
 The client has 18 unit tests too (`cd client && npm test`), for the statement readers. They check that the sample statement gives the same 15 transactions whether it's read from CSV, Excel or PDF.
 
-GitHub Actions runs all of these on every push and pull request, with the API tests against a fresh Postgres container. It also type-checks and builds the server, and lints and builds the client.
+### End-to-end tests
+
+The `e2e/` folder holds 26 [Playwright](https://playwright.dev) tests that drive a real Chromium browser against the built web app and the real API. Each test signs up its own user, so they run in parallel without affecting each other. They cover:
+
+- sign-up with a name, login, a wrong password, logging out (with its confirmation), and an expired login
+- adding, editing, deleting and filtering transactions, and adding income from the dashboard
+- budgets and the dashboard's over-budget alert
+- recurring transactions, set up from the add form, plus pausing and resuming
+- importing the sample statement (15 new, then 15 duplicates on a second import) and exporting a CSV
+- dark mode surviving a reload with no white flash, switching currency, and changing your name
+- the demo account and its protections
+- at iPhone size: the menu, the login page fitting the screen, the Amount and Date fields lining up, and 16px form text (measured, not guessed)
+
+Exchange rates are faked in the browser, so the tests never depend on the outside rates service. Like the API tests, they refuse to run against anything but a local database.
+
+```bash
+docker compose up -d            # from the repo root, if it isn't running
+cd e2e
+npm install
+npx playwright install chromium # once
+npm test                        # builds and starts the API and web app, then runs the tests
+npm run test:ui                 # or watch them run in Playwright's UI
+```
+
+GitHub Actions runs all of these on every push and pull request: the API tests and the end-to-end tests each against a fresh Postgres container. It also type-checks and builds the server, and lints and builds the client. When an end-to-end test fails, the run keeps Playwright's report, with a screenshot and a step-by-step trace of the failure.
 
 ## Roadmap
 

@@ -227,7 +227,6 @@ GitHub Actions runs all of these on every push and pull request: the API tests a
 - [x] Multiple currencies with daily exchange rates
 - [ ] Sign out other devices after a password change (needs server-side sessions)
 - [ ] Savings goals with a projected completion date
-- [ ] Installable phone app (PWA) that works offline
 - [ ] Spending insights: month-over-month changes in plain English
 
 ## License

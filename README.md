@@ -101,6 +101,8 @@ e2e/
 
 Every route except `/auth/register`, `/auth/login`, `/rates` and `/health` requires an `Authorization: Bearer <token>` header.
 
+**Rate limits** (per IP address): 10 failed logins per 15 minutes (successful logins don't count), 10 sign-ups per hour, 5 password changes or account deletions per 15 minutes, and 600 requests per 10 minutes overall. Going over returns `429` with a message saying when to try again, plus standard `RateLimit` headers.
+
 ## Design decisions
 
 - **Money is stored as `Decimal(12, 2)`, not a float.** Floating-point numbers can't represent values like 0.1 exactly, and the rounding errors build up in totals.
@@ -113,6 +115,8 @@ Every route except `/auth/register`, `/auth/login`, `/rates` and `/health` requi
 - **PDF tables are rebuilt from text positions.** A PDF has no table inside it, only text placed at x/y coordinates. Trackr groups text into lines, finds the header line, assigns each piece to the column whose header sits above it, and joins wrapped descriptions onto their row. It works for text-based statements; scanned (image) PDFs are detected and the user is asked for a CSV or Excel file instead.
 - **Exports are safe to open in Excel.** Cells starting with `=`, `+`, `-` or `@` are prefixed with `'`, so a note like `=HYPERLINK(...)` can't run as a formula (CSV injection).
 - **Recurring transactions catch up on request instead of using a scheduler.** The API runs on Render's free plan, which sleeps when idle, so a nightly job can't be relied on. Before any request that reads transactions, the server creates the occurrences that have come due since the user's last visit (one indexed query when nothing is due). A unique constraint on (rule, date) makes it impossible for two simultaneous requests to create the same occurrence twice, and dates are always counted from the rule's start date, so "monthly on the 31st" lands on 28/29 Feb and is back on the 31st in March.
+- **Defence in depth for logins.** Rate limits stop password guessing, the API sends `helmet`'s security headers, and the web app has a strict Content-Security-Policy (`client/public/_headers`): only its own scripts run and it only talks to the API. That matters because the login token lives in `localStorage`, where an injected script could read it; the policy is what stops such a script running. The one inline script is allowed by its hash, not by allowing inline scripts in general. Limits are counted in memory, which suits one server; several would need a shared store such as Redis.
+- **Logs without secrets.** Each request is logged as one JSON line (method, path, status, time, user ID) for Render's log view. Bodies and headers are never logged, so passwords, tokens and statements stay out, and `/health` is skipped so uptime pings don't drown everything else.
 - **One stored currency, converted at the edges.** Every amount is saved in naira, so totals, budgets and duplicate detection never mix currencies. The chosen currency only changes how amounts are shown and how typed amounts are read; an edited amount the user didn't touch keeps its exact stored value, so converting back and forth can't nudge it. Rates come from a free daily feed, cached on the server for 12 hours, and the last good rates are kept if a refresh fails.
 - **A budget is a nullable column on `Category`, not a separate table.** Each category has at most one monthly limit, so a column is the simplest correct model. Spending against it is calculated when requested, never stored, so it can't go stale.
 
@@ -155,11 +159,12 @@ npm run dev                     # http://localhost:5173
 
 ## Running tests
 
-The API tests (139) send real HTTP requests through Express to a real Postgres database. They cover:
+The API tests (149) send real HTTP requests through Express to a real Postgres database. They cover:
 
 - sign-up and login
 - every transaction, category and summary endpoint, including validation
 - data isolation: one user can't see, edit or delete another user's data
+- security: rate limits on login, sign-up and password changes, helmet's headers, and request logs that leave out passwords and tokens
 - budgets: the 80% and 100% thresholds, and that only the month's expenses count
 - categories: renaming, duplicate names ignoring case, and deleting by moving transactions and rules into another category
 - CSV import and export: escaping, formula protection, duplicate detection, the all-or-nothing import and the 1,000-row limit
@@ -180,7 +185,7 @@ The client has 18 unit tests too (`cd client && npm test`), for the statement re
 
 ### End-to-end tests
 
-The `e2e/` folder holds 26 [Playwright](https://playwright.dev) tests that drive a real Chromium browser against the built web app and the real API. Each test signs up its own user, so they run in parallel without affecting each other. They cover:
+The `e2e/` folder holds 32 [Playwright](https://playwright.dev) tests that drive a real Chromium browser against the built web app and the real API. Each test signs up its own user, so they run in parallel without affecting each other. They cover:
 
 - sign-up with a name, login, a wrong password, logging out (with its confirmation), and an expired login
 - adding, editing, deleting and filtering transactions, and adding income from the dashboard
@@ -190,6 +195,7 @@ The `e2e/` folder holds 26 [Playwright](https://playwright.dev) tests that drive
 - dark mode surviving a reload with no white flash, switching currency, and changing your name
 - the demo account and its protections
 - at iPhone size: the menu, the login page fitting the screen, the Amount and Date fields lining up, and 16px form text (measured, not guessed)
+- security: every page runs under the live site's Content-Security-Policy and **any test fails if the browser blocks something**, so the whole suite proves the policy doesn't break the app; one test also checks that an injected script is blocked, and Excel and PDF import (which load a background worker) work under it
 
 Exchange rates are faked in the browser, so the tests never depend on the outside rates service. Like the API tests, they refuse to run against anything but a local database.
 

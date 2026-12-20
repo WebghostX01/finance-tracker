@@ -1,0 +1,15 @@
+# Security headers for every page Netlify serves.
+#
+# Content-Security-Policy: only this site's own scripts run, and the page only talks to the Trackr
+# API. The one inline script (the dark-mode setup in index.html) is allowed by its SHA-256 hash, once
+# with Unix and once with Windows line endings. If you edit that script, its hash changes: the
+# end-to-end tests (e2e/tests/security.spec.ts) fail and print the new value to put here.
+# The e2e tests apply this file to every page, swapping in their local API address.
+
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-lKAd5vvaZbugDYLLRsliyEiFPwEC4nBv2UO/zupJH08=' 'sha256-QiA3EuE9sG0mBBIyQ74y3QJeR6KroOgIeyMaOyqE57o='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://finance-tracker-ui6h.onrender.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+  Strict-Transport-Security: max-age=31536000; includeSubDomains

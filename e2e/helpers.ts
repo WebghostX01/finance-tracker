@@ -1,19 +1,65 @@
+import { readFileSync } from "node:fs";
 import { test as base, expect, type APIRequestContext, type Page } from "@playwright/test";
-import { API_URL } from "./env";
+import { API_URL, WEB_URL } from "./env";
 
 export { expect };
 
 // Fixed exchange rates, so no test depends on the outside rates service.
 export const RATES = { NGN: 1, USD: 0.0008, GBP: 0.0006, EUR: 0.0007, KES: 0.09, GHS: 0.008, ZAR: 0.012, CAD: 0.001 };
 
-// Every test gets the faked rates automatically.
-export const test = base.extend<{ fakeRates: void }>({
+// The live site's security headers (client/public/_headers, which Netlify applies), with the
+// live API's address swapped for the local one. vite preview doesn't read that file, so the tests do.
+const LIVE_API = "https://finance-tracker-ui6h.onrender.com";
+export const HEADERS_FILE = new URL("../client/public/_headers", import.meta.url);
+export function siteHeaders(): Record<string, string> {
+  const headers: Record<string, string> = {};
+  for (const line of readFileSync(HEADERS_FILE, "utf8").split(/\r?\n/)) {
+    const match = line.match(/^\s+([A-Za-z-]+):\s*(.+)$/); // "  Name: value" lines under "/*"
+    if (match) headers[match[1]] = match[2].replaceAll(LIVE_API, API_URL);
+  }
+  return headers;
+}
+
+type CspViolation = { directive: string; blocked: string; source: string };
+
+export const test = base.extend<{ fakeRates: void; siteSecurity: CspViolation[] }>({
+  // Every test gets the faked rates automatically.
   fakeRates: [
     async ({ page }, use) => {
       await page.route("**/rates", (route) =>
         route.fulfill({ json: { base: "NGN", rates: RATES, updatedAt: new Date().toISOString() } })
       );
       await use();
+    },
+    { auto: true },
+  ],
+
+  // Every page runs under the real Content-Security-Policy, and any test that makes the browser
+  // block something fails: so all the tests also prove the policy doesn't break the app.
+  // A test that blocks something on purpose empties the returned list.
+  siteSecurity: [
+    async ({ page }, use) => {
+      const headers = siteHeaders();
+      await page.route(`${WEB_URL}/**`, async (route) => {
+        if (route.request().resourceType() !== "document") return route.continue();
+        const response = await route.fetch();
+        await route.fulfill({ response, headers: { ...response.headers(), ...headers } });
+      });
+
+      const violations: CspViolation[] = [];
+      await page.exposeFunction("__reportCspViolation", (v: CspViolation) => violations.push(v));
+      await page.addInitScript(() => {
+        document.addEventListener("securitypolicyviolation", (e) =>
+          (window as unknown as { __reportCspViolation: (v: object) => void }).__reportCspViolation({
+            directive: e.effectiveDirective,
+            blocked: e.blockedURI,
+            source: `${e.sourceFile}:${e.lineNumber}`,
+          })
+        );
+      });
+
+      await use(violations);
+      expect(violations, "the Content-Security-Policy blocked something the app needs").toEqual([]);
     },
     { auto: true },
   ],

@@ -1,7 +1,8 @@
 import request from "supertest";
 import { createApp } from "../src/app.js";
 
-export const app = createApp();
+// rate limits off: the tests sign up hundreds of users from one address (tests/security.test.ts covers them)
+export const app = createApp({ rateLimits: false });
 
 export async function signUp(email = "ada@example.com", password = "password123") {
   const res = await request(app).post("/auth/register").send({ email, password });

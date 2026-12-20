@@ -19,6 +19,12 @@ export default defineConfig({
     baseURL: WEB_URL,
     trace: "retain-on-failure", // a step-by-step recording of any failing test, in the HTML report
     screenshot: "only-on-failure",
+    // The tests re-serve each page to attach the live site's security headers (see helpers.ts), and
+    // Chromium then treats the page as public and blocks its calls to the API on localhost (Local
+    // Network Access). On the live site both are public, so this check doesn't apply there.
+    launchOptions: {
+      args: ["--disable-features=LocalNetworkAccessChecks,PrivateNetworkAccessSendPreflights,PrivateNetworkAccessRespectPreflightResults,BlockInsecurePrivateNetworkRequests"],
+    },
   },
 
   projects: [
@@ -33,7 +39,8 @@ export default defineConfig({
       command: "npm run build && node dist/index.js",
       cwd: "../server",
       url: `${API_URL}/health`,
-      env: { DATABASE_URL, JWT_SECRET: "e2e-secret", CLIENT_URL: WEB_URL, PORT: String(API_PORT) },
+      // rate limits off: the tests sign up dozens of users from one address (the API tests cover the limits)
+      env: { DATABASE_URL, JWT_SECRET: "e2e-secret", CLIENT_URL: WEB_URL, PORT: String(API_PORT), RATE_LIMITS: "off" },
       reuseExistingServer: !CI,
       timeout: 120_000,
     },

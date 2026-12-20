@@ -261,7 +261,9 @@ export default function Login() {
           >
             <span>
               <span className="block text-sm font-medium text-slate-900">Explore the demo</span>
-              <span className="block text-xs text-slate-500">No sign-up needed: six months of sample data</span>
+              <span className="block text-xs text-slate-500">
+                No sign-up needed. Shared sample data, reset every night, so feel free to change anything.
+              </span>
             </span>
             <ArrowRight size={18} className="text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-blue-600" />
           </button>

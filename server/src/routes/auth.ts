@@ -4,6 +4,7 @@ import jwt from "jsonwebtoken";
 import { z } from "zod";
 import { prisma } from "../lib/prisma.js";
 import { DEMO_EMAIL } from "../lib/demo.js";
+import { ensureFreshDemo } from "../lib/demoData.js";
 import { requireAuth, type AuthRequest } from "../middleware/auth.js";
 
 const router = Router();
@@ -59,6 +60,15 @@ router.post("/login", async (req, res) => {
     return;
   }
   const { email, password } = parsed.data;
+
+  // the shared demo account starts fresh each day: the day's first demo login rebuilds it
+  if (email === DEMO_EMAIL) {
+    try {
+      if (await ensureFreshDemo()) req.log?.info("Demo account reset for the day");
+    } catch (err) {
+      req.log?.error({ err }, "Demo reset failed"); // log in with the existing demo data instead
+    }
+  }
 
   const user = await prisma.user.findUnique({ where: { email } });
   const valid = user && (await bcrypt.compare(password, user.passwordHash));

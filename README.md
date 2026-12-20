@@ -4,7 +4,7 @@
 
 Trackr is a full-stack web app for tracking income and expenses. It shows where your money goes each month: your balance, burn rate, savings ratio, a six-month income vs expense trend, a spending breakdown by category, and how you are doing against your monthly budgets.
 
-**Live demo:** [trackr-bright.vercel.app](https://trackr-bright.vercel.app). Click **"Explore the demo"** on the login page to see it with six months of sample data. No sign-up needed.
+**Live demo:** [trackr-bright.vercel.app](https://trackr-bright.vercel.app). Click **"Explore the demo"** on the login page to see it with six months of sample data. No sign-up needed. The demo is shared and resets every night, so feel free to change anything.
 
 ![Trackr dashboard](docs/dashboard.png)
 
@@ -50,7 +50,7 @@ client/  React single-page app  ──HTTP + JSON──▶  server/  Express RES
 ```
 server/
   prisma/schema.prisma      data model: User, Category, Transaction
-  prisma/seed.ts            creates the demo account
+  prisma/seed.ts            rebuilds the demo account now (the API also does it daily)
   src/app.ts                app setup, CORS, routes
   src/index.ts              starts the server
   src/middleware/auth.ts    checks the JWT and attaches userId to the request
@@ -117,6 +117,7 @@ Every route except `/auth/register`, `/auth/login`, `/rates` and `/health` requi
 - **Recurring transactions catch up on request instead of using a scheduler.** The API runs on Render's free plan, which sleeps when idle, so a nightly job can't be relied on. Before any request that reads transactions, the server creates the occurrences that have come due since the user's last visit (one indexed query when nothing is due). A unique constraint on (rule, date) makes it impossible for two simultaneous requests to create the same occurrence twice, and dates are always counted from the rule's start date, so "monthly on the 31st" lands on 28/29 Feb and is back on the 31st in March.
 - **Defence in depth for logins.** Rate limits stop password guessing, the API sends `helmet`'s security headers, and the web app has a strict Content-Security-Policy (`client/vercel.json`): only its own scripts run and it only talks to the API. That matters because the login token lives in `localStorage`, where an injected script could read it; the policy is what stops such a script running. The one inline script is allowed by its hash, not by allowing inline scripts in general. Limits are counted in memory, which suits one server; several would need a shared store such as Redis.
 - **Cursor pagination, not page numbers.** The list returns 50 rows and an opaque cursor pointing at the last one; the next request continues straight after it. With `?page=N`, adding or deleting a transaction shifts every later page, so rows repeat or go missing, and the database has to count past all the skipped rows. A cursor avoids both, and the `(userId, date)` index takes the database straight to it. Rows are ordered by date, then ID, so same-day transactions never swap places between pages.
+- **A demo that cleans itself up, with no scheduler.** The first demo login of each day (after midnight in Lagos) rebuilds the demo account with fresh sample data, dated relative to today, before logging the visitor in. A nightly job would need a scheduler and the database password stored somewhere else, and the free server is often asleep at night anyway. The account's `createdAt` records when it was last rebuilt, so this needs no extra table, and an in-memory lock means simultaneous first logins rebuild it only once (fine for one server; several would need a database lock).
 - **Logs without secrets.** Each request is logged as one JSON line (method, path, status, time, user ID) for Render's log view. Bodies and headers are never logged, so passwords, tokens and statements stay out, and `/health` is skipped so uptime pings don't drown everything else.
 - **One stored currency, converted at the edges.** Every amount is saved in naira, so totals, budgets and duplicate detection never mix currencies. The chosen currency only changes how amounts are shown and how typed amounts are read; an edited amount the user didn't touch keeps its exact stored value, so converting back and forth can't nudge it. Rates come from a free daily feed, cached on the server for 12 hours, and the last good rates are kept if a refresh fails.
 - **A budget is a nullable column on `Category`, not a separate table.** Each category has at most one monthly limit, so a column is the simplest correct model. Spending against it is calculated when requested, never stored, so it can't go stale.
@@ -160,7 +161,7 @@ npm run dev                     # http://localhost:5173
 
 ## Running tests
 
-The API tests (155) send real HTTP requests through Express to a real Postgres database. They cover:
+The API tests (162) send real HTTP requests through Express to a real Postgres database. They cover:
 
 - sign-up and login
 - every transaction, category and summary endpoint, including validation
@@ -171,6 +172,7 @@ The API tests (155) send real HTTP requests through Express to a real Postgres d
 - categories: renaming, duplicate names ignoring case, and deleting by moving transactions and rules into another category
 - CSV import and export: escaping, formula protection, duplicate detection, the all-or-nothing import and the 1,000-row limit
 - accounts: setting a name, changing the password, deleting an account and everything in it, and the demo account's protections
+- the daily demo reset: it rebuilds a stale demo exactly once even with simultaneous logins, leaves today's alone, never runs on an ordinary login, and changes day at midnight in Lagos
 - exchange rates: caching, falling back to the last good rates, and outages (the rates service is faked)
 - recurring transactions: month-end and leap-year dates, catching up without duplicates (even with simultaneous requests), pause and resume, end dates, and edits that only change future occurrences
 

@@ -1,6 +1,6 @@
 import { Suspense, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
-import { LayoutDashboard, ArrowLeftRight, LogOut, Menu, Repeat, Settings, Tags, Target, Wallet } from "lucide-react";
+import { LayoutDashboard, ArrowLeftRight, LogOut, Menu, PiggyBank, Repeat, Settings, Tags, Target, Wallet } from "lucide-react";
 import { useAuth } from "../context/useAuth";
 import { useToast } from "../context/useToast";
 import ConfirmDialog from "./ConfirmDialog";
@@ -15,6 +15,7 @@ const links = [
   { to: "/budgets", label: "Budgets", icon: Target, end: false },
   { to: "/recurring", label: "Recurring", icon: Repeat, end: false },
   { to: "/categories", label: "Categories", icon: Tags, end: false },
+  { to: "/goals", label: "Goals", icon: PiggyBank, end: false },
   { to: "/settings", label: "Settings", icon: Settings, end: false },
 ];
 

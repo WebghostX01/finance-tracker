@@ -71,3 +71,24 @@ export type RecurringRule = {
 };
 
 export type MonthlyPoint = { month: string; income: number; expenses: number };
+// A savings goal with its progress, worked out by the server (server/src/lib/goals.ts).
+// Money is in naira, as strings, like every other amount the API sends.
+export type GoalStatus = "reached" | "on_track" | "behind" | "overdue" | "open";
+
+export type Goal = {
+  id: number;
+  name: string;
+  targetAmount: string;
+  targetDate: string | null;
+  createdAt: string;
+  saved: string;
+  remaining: string;
+  percent: number;
+  monthlyPace: string; // average added per month over the last 3 months
+  projectedDate: string | null; // when it's reached at that pace; null without a pace or once reached
+  requiredPerMonth: string | null; // to reach it by the target date
+  status: GoalStatus;
+};
+
+// money added to a goal (positive) or withdrawn (negative)
+export type GoalEntry = { id: number; goalId: number; amount: string; date: string; note: string | null };

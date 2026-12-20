@@ -10,7 +10,8 @@ import { useMonthly } from "../hooks/useMonthly";
 import { formatMoney, percentChange } from "../lib/format";
 import { useState } from "react";
 import TransactionModal from "../components/TransactionsModal";
-import type { BudgetsResponse, RecurringRule, TransactionType } from "../types";
+import type { BudgetsResponse, Goal, RecurringRule, TransactionType } from "../types";
+import SavingsGoalsCard from "../components/SavingsGoalsCard";
 import UpcomingRecurring from "../components/UpcomingRecurring";
 import IncomeExpenseChart from "../components/IncomeExpenseChart";
 import SpendingBreakdown from "../components/SpendingBreakdown";
@@ -52,6 +53,7 @@ export default function Dashboard() {
   const { data: monthly, refetch: refetchMonthly } = useMonthly();
   const { data: budgetData, refetch: refetchBudgets } = useApiGet<BudgetsResponse>("/budgets");
   const { data: recurring, refetch: refetchRecurring } = useApiGet<RecurringRule[]>("/recurring");
+  const { data: goals } = useApiGet<Goal[]>("/goals");
   const budgets = budgetData?.budgets;
   const overBudget = budgets?.filter((b) => b.status === "over") ?? [];
 
@@ -205,6 +207,10 @@ export default function Dashboard() {
           {recurring ? <UpcomingRecurring rules={recurring} /> : <Placeholder className="h-16 w-full" />}
         </Card>
       </div>
+
+      <Card title="Savings goals" icon={<PiggyBank size={16} />}>
+        {goals ? <SavingsGoalsCard goals={goals} /> : <Placeholder className="h-16 w-full" />}
+      </Card>
 
       <TransactionModal
         open={modalType !== null}

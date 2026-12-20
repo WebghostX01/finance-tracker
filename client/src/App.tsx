@@ -16,6 +16,7 @@ const Transactions = lazy(() => import("./Pages/Transactions"));
 const Budgets = lazy(() => import("./Pages/Budgets"));
 const ImportTransactions = lazy(() => import("./Pages/ImportTransactions"));
 const Recurring = lazy(() => import("./Pages/Recurring"));
+const Goals = lazy(() => import("./Pages/Goals"));
 const Categories = lazy(() => import("./Pages/Categories"));
 const Settings = lazy(() => import("./Pages/Settings"));
 
@@ -42,6 +43,7 @@ export default function App() {
                 <Route path="/budgets" element={<Budgets />} />
                 <Route path="/import" element={<ImportTransactions />} />
                 <Route path="/recurring" element={<Recurring />} />
+                <Route path="/goals" element={<Goals />} />
                 <Route path="/categories" element={<Categories />} />
                 <Route path="/settings" element={<Settings />} />
               </Route>

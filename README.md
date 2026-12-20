@@ -24,6 +24,7 @@ Trackr is a full-stack web app for tracking income and expenses. It shows where 
 - **Statement import (CSV, Excel, PDF):** upload a bank statement and map its columns (dates in any common format, separate debit and credit columns or one signed amount). Account details above the table are skipped automatically, password-protected PDFs can be unlocked, and a preview flags duplicates and invalid rows before anything is saved. The file is read in the browser and never uploaded. Try it with the sample statement as [CSV](docs/sample-bank-statement.csv), [Excel](docs/sample-bank-statement.xlsx) or [PDF](docs/sample-bank-statement.pdf).
 - **CSV export:** download the transactions you are viewing, ready for Excel or Google Sheets.
 - **Recurring transactions:** set up rent, salary or subscriptions once (weekly, monthly or yearly, with an optional end date) and Trackr records them on each date. Pause, resume, edit or delete a rule at any time, mark any new transaction as repeating straight from the add form, and see what's coming up on the dashboard.
+- **Savings goals:** save towards something (a laptop, an emergency fund) with an optional target date. Record money as you set it aside or take it out, and each goal shows its progress, your pace over the last 3 months, when you'll reach it at that pace, how much a month would hit the target date, and whether you're on track, behind or overdue. Reaching a goal is celebrated. Money set aside isn't counted as spending.
 - **Categories:** each user has their own and can create them while adding a transaction. Rename them, or delete one by moving its transactions and recurring rules into another, which also merges duplicates. Names are unique per user, ignoring case.
 - **Currencies:** amounts are stored in naira and can be shown in USD, GBP, EUR, KES, GHS, ZAR or CAD at daily exchange rates. Amounts typed in forms, budgets and imported statements are in the chosen currency and converted back to naira when saved.
 - **Settings:** set your name for the dashboard greeting, switch between light, dark or system theme (also from the top bar), choose a currency, change your password, export all your data, or permanently delete your account and everything in it. The shared demo account can't change its password or be deleted.
@@ -98,6 +99,13 @@ e2e/
 | PUT    | `/recurring/:id`                | Update a rule (applies from tomorrow)                |
 | PATCH  | `/recurring/:id`                | Pause (`{ paused: true }`) or resume from today      |
 | DELETE | `/recurring/:id`                | Delete a rule; transactions it created are kept      |
+| GET    | `/goals`                        | List your savings goals, with progress, pace, projection and status |
+| POST   | `/goals`                        | Create a goal (name, target, optional target date)   |
+| PATCH  | `/goals/:id`                    | Edit a goal                                          |
+| DELETE | `/goals/:id`                    | Delete a goal and its history                        |
+| GET    | `/goals/:id/entries`            | A goal's money in and out, newest first              |
+| POST   | `/goals/:id/entries`            | Add money (positive) or withdraw it (negative, never below zero) |
+| DELETE | `/goals/:id/entries/:entryId`   | Remove an entry                                      |
 
 Every route except `/auth/register`, `/auth/login`, `/rates` and `/health` requires an `Authorization: Bearer <token>` header.
 
@@ -162,7 +170,7 @@ npm run dev                     # http://localhost:5173
 
 ## Running tests
 
-The API tests (162) send real HTTP requests through Express to a real Postgres database. They cover:
+The API tests (182) send real HTTP requests through Express to a real Postgres database. They cover:
 
 - sign-up and login
 - every transaction, category and summary endpoint, including validation
@@ -176,6 +184,7 @@ The API tests (162) send real HTTP requests through Express to a real Postgres d
 - the daily demo reset: it rebuilds a stale demo exactly once even with simultaneous logins, leaves today's alone, never runs on an ordinary login, and changes day at midnight in Lagos
 - exchange rates: caching, falling back to the last good rates, and outages (the rates service is faked)
 - recurring transactions: month-end and leap-year dates, catching up without duplicates (even with simultaneous requests), pause and resume, end dates, and edits that only change future occurrences
+- savings goals: pace, projections and status for every case (month ends, no recent saving, a passed target date), exact sums with no floating-point drift, withdrawals that can't go below zero even when sent simultaneously, and that saving doesn't count as spending
 
 The tests empty their database before each test, so they use a **separate** throwaway database, never the one in `DATABASE_URL`. If `TEST_DATABASE_URL` is missing, the same as `DATABASE_URL`, or points at a hosted Neon database, the tests refuse to run.
 
@@ -190,13 +199,14 @@ The client has 18 unit tests too (`cd client && npm test`), for the statement re
 
 ### End-to-end tests
 
-The `e2e/` folder holds 36 [Playwright](https://playwright.dev) tests that drive a real Chromium browser against the built web app and the real API. Each test signs up its own user, so they run in parallel without affecting each other. They cover:
+The `e2e/` folder holds 39 [Playwright](https://playwright.dev) tests that drive a real Chromium browser against the built web app and the real API. Each test signs up its own user, so they run in parallel without affecting each other. They cover:
 
 - sign-up with a name, login, a wrong password, logging out (with its confirmation), and an expired login
 - adding, editing, deleting and filtering transactions, loading long lists 50 at a time, and adding income from the dashboard
 - code splitting: every page opens directly, the login page loads no other page's code (except the dashboard's, fetched in the background), and a page whose file fails to download recovers with one reload
 - budgets and the dashboard's over-budget alert
 - recurring transactions, set up from the add form, plus pausing and resuming
+- savings goals: creating, adding and withdrawing money, the projection, reaching a goal, editing and deleting, and the demo's goals
 - importing the sample statement (15 new, then 15 duplicates on a second import) and exporting a CSV
 - dark mode surviving a reload with no white flash, switching currency, and changing your name
 - the demo account and its protections
@@ -226,7 +236,7 @@ GitHub Actions runs all of these on every push and pull request: the API tests a
 - [x] Dark mode, Settings page and a redesigned login
 - [x] Multiple currencies with daily exchange rates
 - [ ] Sign out other devices after a password change (needs server-side sessions)
-- [ ] Savings goals with a projected completion date
+- [x] Savings goals with a projected completion date
 - [ ] Spending insights: month-over-month changes in plain English
 
 ## License

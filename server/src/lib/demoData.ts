@@ -3,6 +3,7 @@
 import bcrypt from "bcrypt";
 import { prisma } from "./prisma.js";
 import { catchUp, utcDay } from "./recurring.js";
+import { addMonths } from "./goals.js";
 import { DEMO_EMAIL, DEMO_PASSWORD } from "./demo.js";
 
 const MONTHS = 6;
@@ -163,6 +164,32 @@ async function rebuild(now: Date) {
   await prisma.transaction.createMany({ data: rows });
   await catchUp(user.id, utcDay(now)); // creates the recurring rules' transactions up to today
   const total = await prisma.transaction.count({ where: { userId: user.id } });
+
+  // Savings goals with a few months of history, so the demo shows a projection: the laptop is on
+  // track, the emergency fund behind (it would take far longer than its 6 months at this pace).
+  const day = utcDay(now);
+  const savings: { name: string; target: number; months: number; monthly: number; start: number }[] = [
+    { name: "New laptop", target: 600_000, months: 7, monthly: 60_000, start: 0 },
+    { name: "Emergency fund", target: 1_200_000, months: 6, monthly: 50_000, start: 100_000 },
+  ];
+  for (const g of savings) {
+    const entries = [];
+    if (g.start > 0) entries.push({ amount: g.start, date: addMonths(day, -5), note: "Opening balance" });
+    for (let monthsAgo = 3; monthsAgo >= 0; monthsAgo--) {
+      const date = new Date(Date.UTC(day.getUTCFullYear(), day.getUTCMonth() - monthsAgo, 2)); // after payday
+      if (date <= day) entries.push({ amount: g.monthly, date, note: "From salary" });
+    }
+    await prisma.savingsGoal.create({
+      data: {
+        userId: user.id,
+        name: g.name,
+        targetAmount: g.target,
+        targetDate: addMonths(day, g.months),
+        createdAt: addMonths(day, -5),
+        entries: { create: entries },
+      },
+    });
+  }
 
   // Budgets, sized from this month's actual spending so the demo always shows every state:
   // Food on track, Transport close to its limit, Entertainment over.

@@ -32,6 +32,7 @@ model User {
   categories   Category[]
   transactions Transaction[]
   recurring    RecurringTransaction[]
+  goals        SavingsGoal[]
 }
 
 model Category {
@@ -85,4 +86,32 @@ model RecurringTransaction {
   transactions Transaction[]
 
   @@index([userId, nextDate])
+}
+
+// Something the user is saving towards. Money set aside is recorded as entries, which are kept
+// apart from transactions: saving isn't spending. See src/lib/goals.ts for pace and projections.
+model SavingsGoal {
+  id           Int         @id @default(autoincrement())
+  name         String
+  targetAmount Decimal     @db.Decimal(12, 2)
+  targetDate   DateTime? // optional deadline; null = no date
+  createdAt    DateTime    @default(now())
+  userId       Int
+  user         User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  entries      GoalEntry[]
+
+  @@index([userId])
+}
+
+// Money added to a goal (positive amount) or withdrawn from it (negative).
+model GoalEntry {
+  id        Int         @id @default(autoincrement())
+  amount    Decimal     @db.Decimal(12, 2)
+  date      DateTime
+  note      String?
+  createdAt DateTime    @default(now())
+  goalId    Int
+  goal      SavingsGoal @relation(fields: [goalId], references: [id], onDelete: Cascade)
+
+  @@index([goalId, date])
 }

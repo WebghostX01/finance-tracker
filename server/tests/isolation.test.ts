@@ -16,13 +16,13 @@ describe("data isolation between users", () => {
   });
 
   it("Bob doesn't see Ada's transactions or categories", async () => {
-    expect((await as(bob.token).get("/transactions")).body).toEqual([]);
+    expect((await as(bob.token).get("/transactions")).body.items).toEqual([]);
     expect((await as(bob.token).get("/categories")).body).toEqual([]);
   });
 
   it("Bob can't filter his way into Ada's data with her category id", async () => {
     const res = await as(bob.token).get(`/transactions?categoryId=${adaCategory.id}`);
-    expect(res.body).toEqual([]);
+    expect(res.body.items).toEqual([]);
   });
 
   it("Bob can't update Ada's transaction", async () => {
@@ -35,13 +35,13 @@ describe("data isolation between users", () => {
     });
 
     expect(res.status).toBe(404);
-    const [stillAdas] = (await as(ada.token).get("/transactions")).body;
+    const [stillAdas] = (await as(ada.token).get("/transactions")).body.items;
     expect(stillAdas).toMatchObject({ amount: "500000", type: "INCOME" });
   });
 
   it("Bob can't delete Ada's transaction", async () => {
     expect((await as(bob.token).delete(`/transactions/${adaTransaction.id}`)).status).toBe(404);
-    expect((await as(ada.token).get("/transactions")).body).toHaveLength(1);
+    expect((await as(ada.token).get("/transactions")).body.items).toHaveLength(1);
   });
 
   it("Bob can't attach a transaction to Ada's category", async () => {

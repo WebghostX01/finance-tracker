@@ -96,7 +96,7 @@ describe("PATCH /categories/:id (rename)", () => {
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({ id: food.id, name: "Food & Groceries" });
     const list = await as(token).get("/transactions");
-    expect(list.body[0].category.name).toBe("Food & Groceries");
+    expect(list.body.items[0].category.name).toBe("Food & Groceries");
   });
 
   it("refuses a name another category already has, ignoring case", async () => {

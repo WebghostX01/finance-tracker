@@ -172,7 +172,7 @@ describe("catching up", () => {
 
     expect(summary.body.income).toBe(450000);
     const list = await as(token).get("/transactions");
-    expect(list.body).toEqual([expect.objectContaining({ recurringId: rule.id, note: null })]);
+    expect(list.body.items).toEqual([expect.objectContaining({ recurringId: rule.id, note: null })]);
   });
 
   it("never creates the same occurrence twice, even with requests at the same time", async () => {
@@ -304,8 +304,8 @@ describe("DELETE /recurring/:id", () => {
 
     expect(res.status).toBe(204);
     const list = await as(token).get("/transactions");
-    expect(list.body).toHaveLength(2);
-    expect(list.body.every((t: { recurringId: number | null }) => t.recurringId === null)).toBe(true);
+    expect(list.body.items).toHaveLength(2);
+    expect(list.body.items.every((t: { recurringId: number | null }) => t.recurringId === null)).toBe(true);
     expect((await as(token).get("/recurring")).body).toEqual([]);
   });
 });

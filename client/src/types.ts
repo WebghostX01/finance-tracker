@@ -43,6 +43,14 @@ export type Transaction = {
   recurringId: number | null; // set when a recurring rule created it
 };
 
+// one page of GET /transactions; total and totals cover everything the filters match
+export type TransactionPage = {
+  items: Transaction[];
+  nextCursor: string | null;
+  total: number;
+  totals: { income: string; expense: string };
+};
+
 export type Frequency = "WEEKLY" | "MONTHLY" | "YEARLY";
 
 export type RecurringStatus = "active" | "paused" | "ended";

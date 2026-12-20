@@ -8,7 +8,7 @@ import ConfirmDialog from "../components/ConfirmDialog";
 import Select from "../components/Select";
 import { useToast } from "../context/useToast";
 import { useApiGet } from "../hooks/useApiGet";
-import type { Category, Transaction, TransactionType } from "../types";
+import type { Category, Transaction, TransactionPage, TransactionType } from "../types";
 
 type ModalState = { open: boolean; type: TransactionType; transaction: Transaction | null };
 
@@ -39,13 +39,39 @@ export default function Transactions() {
   const [modal, setModal] = useState<ModalState>({ open: false, type: "EXPENSE", transaction: null });
 
   const { data: categories, refetch: refetchCategories } = useApiGet<Category[]>("/categories");
-  const list = useApiGet<Transaction[]>(
-    "/transactions",
-    { month: month || undefined, categoryId: categoryId || undefined },
-    "Could not load your transactions."
-  );
-  const transactions = list.data ?? [];
+  const filters = { month: month || undefined, categoryId: categoryId || undefined };
+  const list = useApiGet<TransactionPage>("/transactions", filters, "Could not load your transactions.");
+  const first = list.data;
+
+  // pages added with "Load more". They belong to one first page: when the filters change or the
+  // list reloads, the first page is a new object and these stop counting (no effect needed to reset).
+  const [more, setMore] = useState<{ base: TransactionPage | null; items: Transaction[]; nextCursor: string | null }>({
+    base: null,
+    items: [],
+    nextCursor: null,
+  });
+  const [loadingMore, setLoadingMore] = useState(false);
+  const moreCounts = first !== null && more.base === first;
+  const transactions = [...(first?.items ?? []), ...(moreCounts ? more.items : [])];
+  const nextCursor = moreCounts ? more.nextCursor : (first?.nextCursor ?? null);
   const error = list.error;
+
+  async function loadMore() {
+    if (!first || !nextCursor) return;
+    setLoadingMore(true);
+    try {
+      const res = await api.get<TransactionPage>("/transactions", { params: { ...filters, cursor: nextCursor } });
+      setMore((prev) => ({
+        base: first,
+        items: [...(prev.base === first ? prev.items : []), ...res.data.items],
+        nextCursor: res.data.nextCursor,
+      }));
+    } catch {
+      toast.error("Could not load more transactions.");
+    } finally {
+      setLoadingMore(false);
+    }
+  }
 
   // after a save or delete: the list may have changed, and a new category may have been created
   function reload() {
@@ -141,6 +167,17 @@ export default function Transactions() {
 
       {error && <p className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
 
+      {/* what the filters match, across every page */}
+      {first && first.total > 0 && (
+        <p className="text-sm text-slate-600" data-testid="list-summary">
+          {first.total} {first.total === 1 ? "transaction" : "transactions"}
+          <span className="mx-2 text-slate-300">·</span>
+          Income <span className="font-medium text-green-600">{formatMoney(Number(first.totals.income))}</span>
+          <span className="mx-2 text-slate-300">·</span>
+          Expenses <span className="font-medium text-slate-900">{formatMoney(Number(first.totals.expense))}</span>
+        </p>
+      )}
+
       {/* list */}
       <div className="rounded-xl border border-slate-200 bg-surface">
         {list.loading && transactions.length === 0 ? (
@@ -199,6 +236,17 @@ export default function Transactions() {
               </li>
             ))}
           </ul>
+        )}
+
+        {first && transactions.length > 0 && first.total > transactions.length && (
+          <div className="flex flex-col items-center gap-2 border-t border-slate-100 px-4 py-3 sm:flex-row sm:justify-between">
+            <p className="text-xs text-slate-500">
+              Showing {transactions.length} of {first.total}
+            </p>
+            <button onClick={loadMore} disabled={loadingMore || !nextCursor} className={secondaryButton}>
+              {loadingMore ? "Loading..." : "Load more"}
+            </button>
+          </div>
         )}
       </div>
 

@@ -15,12 +15,30 @@ const transactionSchema = z.object({
   categoryId: z.number().int(),
 });
 
+export const PAGE_SIZE = 50;
+
 const listQuery = z.object({
   month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).optional(), // e.g. 2026-12
   categoryId: z.coerce.number().int().optional(),
+  cursor: z.string().max(100).optional(),
 });
 
-// LIST (with optional filters)
+// A cursor marks the last row of the previous page (its date and id), base64url-encoded so
+// clients treat it as opaque. Paging by "after this row" instead of ?page=N means adding or
+// deleting a transaction never makes rows repeat or go missing, and the database can seek
+// straight to it with the (userId, date) index instead of counting past skipped rows.
+const encodeCursor = (t: { date: Date; id: number }) =>
+  Buffer.from(`${t.date.toISOString()}_${t.id}`).toString("base64url");
+
+function decodeCursor(cursor: string): { date: Date; id: number } | null {
+  const [iso, id] = Buffer.from(cursor, "base64url").toString().split("_");
+  const date = new Date(iso ?? "");
+  const n = Number(id);
+  if (Number.isNaN(date.getTime()) || !Number.isInteger(n) || n < 1) return null;
+  return { date, id: n };
+}
+
+// LIST (with optional filters), newest first, a page at a time
 router.get("/", async (req, res) => {
   const userId = (req as AuthRequest).userId!;
   const query = listQuery.safeParse(req.query);
@@ -40,12 +58,37 @@ router.get("/", async (req, res) => {
     };
   }
 
-  const transactions = await prisma.transaction.findMany({
-    where,
-    include: { category: true },
-    orderBy: { date: "desc" },
+  let after: Prisma.TransactionWhereInput = {};
+  if (query.data.cursor) {
+    const c = decodeCursor(query.data.cursor);
+    if (!c) {
+      res.status(400).json({ error: "Invalid cursor" });
+      return;
+    }
+    // rows that come after the cursor in (date desc, id desc) order
+    after = { OR: [{ date: { lt: c.date } }, { date: c.date, id: { lt: c.id } }] };
+  }
+
+  const [rows, total, sums] = await Promise.all([
+    prisma.transaction.findMany({
+      where: { AND: [where, after] },
+      include: { category: true },
+      orderBy: [{ date: "desc" }, { id: "desc" }], // id breaks ties, so same-day rows keep their order
+      take: PAGE_SIZE + 1, // one extra tells us whether there's another page
+    }),
+    prisma.transaction.count({ where }),
+    prisma.transaction.groupBy({ by: ["type"], where, _sum: { amount: true } }),
+  ]);
+
+  const items = rows.slice(0, PAGE_SIZE);
+  const last = items.at(-1);
+  const sumOf = (type: string) => sums.find((s) => s.type === type)?._sum.amount?.toString() ?? "0";
+  res.json({
+    items,
+    nextCursor: rows.length > PAGE_SIZE && last ? encodeCursor(last) : null,
+    total, // totals cover everything the filters match, not just this page
+    totals: { income: sumOf("INCOME"), expense: sumOf("EXPENSE") },
   });
-  res.json(transactions);
 });
 
 // CREATE

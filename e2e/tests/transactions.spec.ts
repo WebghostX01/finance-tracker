@@ -80,3 +80,32 @@ test("Add Income from the dashboard starts on Income and updates the totals", as
   await expect(page.getByText("Income added")).toBeVisible();
   await expect(page.getByText("₦50,000").first()).toBeVisible();
 });
+
+test("long lists load 50 at a time, and the summary covers every match", async ({ page, request }) => {
+  const user = await newUser(request);
+  const rows = [
+    ...Array.from({ length: 55 }, (_, i) => ({ date: today(), amount: 100, type: "EXPENSE", category: "Food", note: `item ${i + 1}` })),
+    ...Array.from({ length: 5 }, (_, i) => ({ date: today(), amount: 1000, type: "INCOME", category: "Salary", note: `pay ${i + 1}` })),
+  ];
+  await apiPost(request, user, "/transactions/import", { rows }); // 60 in one request
+  await signInAs(page, user, "/transactions");
+
+  const summary = page.getByTestId("list-summary");
+  await expect(summary).toContainText("60 transactions");
+  await expect(summary).toContainText("Income ₦5,000");
+  await expect(summary).toContainText("Expenses ₦5,500");
+
+  const rowsShown = page.getByRole("main").getByRole("listitem");
+  await expect(rowsShown).toHaveCount(50);
+  await expect(page.getByText("Showing 50 of 60")).toBeVisible();
+
+  await page.getByRole("button", { name: "Load more" }).click();
+  await expect(rowsShown).toHaveCount(60);
+  await expect(page.getByRole("button", { name: "Load more" })).toBeHidden(); // nothing left to load
+
+  // a filter starts again from the first page, and the summary follows it
+  await choose(page, /^Category/, "Salary");
+  await expect(rowsShown).toHaveCount(5);
+  await expect(summary).toContainText("5 transactions");
+  await expect(summary).toContainText("Expenses ₦0");
+});

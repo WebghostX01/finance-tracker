@@ -102,7 +102,7 @@ describe("POST /transactions/import", () => {
 
     const categories = (await as(token).get("/categories")).body.map((c: { name: string }) => c.name);
     expect(categories).toEqual(["Food", "Salary"]);
-    const list = (await as(token).get("/transactions")).body;
+    const list = (await as(token).get("/transactions")).body.items;
     expect(list).toHaveLength(3);
     expect(list.find((t: { note: string }) => t.note === "Groceries").category.name).toBe("Food");
   });
@@ -125,7 +125,7 @@ describe("POST /transactions/import", () => {
       ],
       newCategories: ["Transport"],
     });
-    expect((await as(token).get("/transactions")).body).toEqual([]);
+    expect((await as(token).get("/transactions")).body.items).toEqual([]);
     expect((await as(token).get("/categories")).body).toEqual([]);
   });
 
@@ -151,7 +151,7 @@ describe("POST /transactions/import", () => {
       { row: 3, status: "duplicate", message: "Same as row 2" },
       { row: 4, status: "new" },
     ]);
-    expect((await as(token).get("/transactions")).body).toHaveLength(3);
+    expect((await as(token).get("/transactions")).body.items).toHaveLength(3);
   });
 
   it.each([
@@ -175,7 +175,7 @@ describe("POST /transactions/import", () => {
 
     expect(res.status).toBe(400);
     expect(res.body.error).toMatch(/Some rows have errors/);
-    expect((await as(token).get("/transactions")).body).toEqual([]);
+    expect((await as(token).get("/transactions")).body.items).toEqual([]);
     expect((await as(token).get("/categories")).body).toEqual([]);
   });
 
@@ -206,8 +206,8 @@ describe("POST /transactions/import", () => {
     const res = await as(bob.token).post("/transactions/import", { rows: [row()] });
 
     expect(res.body.newCategories).toEqual(["Transport"]); // Bob gets his own, not Ada's
-    expect((await as(ada.token).get("/transactions")).body).toEqual([]);
-    const [bobs] = (await as(bob.token).get("/transactions")).body;
+    expect((await as(ada.token).get("/transactions")).body.items).toEqual([]);
+    const [bobs] = (await as(bob.token).get("/transactions")).body.items;
     expect(bobs.category.name).toBe("Transport");
   });
 

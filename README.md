@@ -12,7 +12,7 @@ Trackr is a full-stack web app for tracking income and expenses. It shows where 
 
 - **Accounts:** register and log in. Passwords are hashed with bcrypt and sessions use JWTs.
 - **Transactions:** add, edit and delete income and expenses, with a category, a date and an optional note.
-- **Filtering:** browse transactions by month and by category.
+- **Filtering:** browse transactions by month and by category, with a running count and income and expense totals for whatever is filtered. Long lists load 50 at a time.
 - **Dashboard:**
   - net balance for the month
   - burn rate (share of income already spent)
@@ -84,7 +84,7 @@ e2e/
 | PATCH  | `/categories/:id`               | Rename (`{ name }`) and/or set (`{ monthlyBudget: 70000 }`) or remove (`null`) a monthly budget |
 | DELETE | `/categories/:id?moveTo=<id>`   | Delete a category; one still in use needs `moveTo`, and its transactions and rules move there first |
 | GET    | `/budgets?month=YYYY-MM`        | Budgeted categories with spent, remaining, % used and status |
-| GET    | `/transactions?month=&categoryId=` | List transactions, filtered optionally            |
+| GET    | `/transactions?month=&categoryId=&cursor=` | List transactions newest first, 50 per page, with `nextCursor` and totals for the filter |
 | POST   | `/transactions`                 | Create a transaction                                 |
 | PUT    | `/transactions/:id`             | Update a transaction                                 |
 | GET    | `/transactions/export?month=&categoryId=` | Download transactions as CSV               |
@@ -116,6 +116,7 @@ Every route except `/auth/register`, `/auth/login`, `/rates` and `/health` requi
 - **Exports are safe to open in Excel.** Cells starting with `=`, `+`, `-` or `@` are prefixed with `'`, so a note like `=HYPERLINK(...)` can't run as a formula (CSV injection).
 - **Recurring transactions catch up on request instead of using a scheduler.** The API runs on Render's free plan, which sleeps when idle, so a nightly job can't be relied on. Before any request that reads transactions, the server creates the occurrences that have come due since the user's last visit (one indexed query when nothing is due). A unique constraint on (rule, date) makes it impossible for two simultaneous requests to create the same occurrence twice, and dates are always counted from the rule's start date, so "monthly on the 31st" lands on 28/29 Feb and is back on the 31st in March.
 - **Defence in depth for logins.** Rate limits stop password guessing, the API sends `helmet`'s security headers, and the web app has a strict Content-Security-Policy (`client/public/_headers`): only its own scripts run and it only talks to the API. That matters because the login token lives in `localStorage`, where an injected script could read it; the policy is what stops such a script running. The one inline script is allowed by its hash, not by allowing inline scripts in general. Limits are counted in memory, which suits one server; several would need a shared store such as Redis.
+- **Cursor pagination, not page numbers.** The list returns 50 rows and an opaque cursor pointing at the last one; the next request continues straight after it. With `?page=N`, adding or deleting a transaction shifts every later page, so rows repeat or go missing, and the database has to count past all the skipped rows. A cursor avoids both, and the `(userId, date)` index takes the database straight to it. Rows are ordered by date, then ID, so same-day transactions never swap places between pages.
 - **Logs without secrets.** Each request is logged as one JSON line (method, path, status, time, user ID) for Render's log view. Bodies and headers are never logged, so passwords, tokens and statements stay out, and `/health` is skipped so uptime pings don't drown everything else.
 - **One stored currency, converted at the edges.** Every amount is saved in naira, so totals, budgets and duplicate detection never mix currencies. The chosen currency only changes how amounts are shown and how typed amounts are read; an edited amount the user didn't touch keeps its exact stored value, so converting back and forth can't nudge it. Rates come from a free daily feed, cached on the server for 12 hours, and the last good rates are kept if a refresh fails.
 - **A budget is a nullable column on `Category`, not a separate table.** Each category has at most one monthly limit, so a column is the simplest correct model. Spending against it is calculated when requested, never stored, so it can't go stale.
@@ -159,10 +160,11 @@ npm run dev                     # http://localhost:5173
 
 ## Running tests
 
-The API tests (149) send real HTTP requests through Express to a real Postgres database. They cover:
+The API tests (155) send real HTTP requests through Express to a real Postgres database. They cover:
 
 - sign-up and login
 - every transaction, category and summary endpoint, including validation
+- pagination: pages join up with no gaps or repeats (even when a row is added in between), same-day rows keep their order, totals cover every match, and a tampered cursor is refused
 - data isolation: one user can't see, edit or delete another user's data
 - security: rate limits on login, sign-up and password changes, helmet's headers, and request logs that leave out passwords and tokens
 - budgets: the 80% and 100% thresholds, and that only the month's expenses count
@@ -185,10 +187,10 @@ The client has 18 unit tests too (`cd client && npm test`), for the statement re
 
 ### End-to-end tests
 
-The `e2e/` folder holds 32 [Playwright](https://playwright.dev) tests that drive a real Chromium browser against the built web app and the real API. Each test signs up its own user, so they run in parallel without affecting each other. They cover:
+The `e2e/` folder holds 33 [Playwright](https://playwright.dev) tests that drive a real Chromium browser against the built web app and the real API. Each test signs up its own user, so they run in parallel without affecting each other. They cover:
 
 - sign-up with a name, login, a wrong password, logging out (with its confirmation), and an expired login
-- adding, editing, deleting and filtering transactions, and adding income from the dashboard
+- adding, editing, deleting and filtering transactions, loading long lists 50 at a time, and adding income from the dashboard
 - budgets and the dashboard's over-budget alert
 - recurring transactions, set up from the add form, plus pausing and resuming
 - importing the sample statement (15 new, then 15 duplicates on a second import) and exporting a CSV

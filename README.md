@@ -137,6 +137,8 @@ npm install
 npm run dev                     # http://localhost:5173
 ```
 
+**Hosting note:** the live API runs on Render's free plan, which sleeps after about 15 minutes idle and takes up to a minute to wake. The login page pings `/health` as soon as it opens, the app shows a "waking up the server" notice whenever a request is slow, and an uptime monitor calls `/health` every 5 minutes to keep it awake.
+
 ### Scripts (server)
 
 | Script          | What it does                                     |

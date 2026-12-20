@@ -4,6 +4,7 @@ import { LayoutDashboard, ArrowLeftRight, LogOut, Menu, Repeat, Settings, Tags, 
 import { useAuth } from "../context/useAuth";
 import { useToast } from "../context/useToast";
 import ConfirmDialog from "./ConfirmDialog";
+import ServerWakeNotice from "./ServerWakeNotice";
 import { APP_NAME } from "../config";
 import ThemeToggle from "./ThemeToggle";
 
@@ -110,6 +111,7 @@ export default function AppLayout() {
         </header>
 
         <main className="mx-auto max-w-6xl p-4 lg:p-8">
+          <ServerWakeNotice className="mb-6" />
           <Outlet />
         </main>
       </div>

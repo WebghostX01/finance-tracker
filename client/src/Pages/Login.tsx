@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import axios from "axios";
 import { ArrowRight, Eye, EyeOff, FileUp, Repeat, Target, Wallet } from "lucide-react";
@@ -6,6 +6,8 @@ import { useAuth } from "../context/useAuth";
 import { APP_NAME, DEMO_EMAIL, DEMO_PASSWORD } from "../config";
 import { formatMoney } from "../lib/format";
 import ThemeToggle from "../components/ThemeToggle";
+import ServerWakeNotice from "../components/ServerWakeNotice";
+import { wakeServer } from "../lib/api";
 
 type Mode = "login" | "register";
 
@@ -91,6 +93,9 @@ export default function Login() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
+  // start the API booting (it sleeps when idle) while the visitor reads the page
+  useEffect(wakeServer, []);
+
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
     run(() => (mode === "login" ? login(email, password) : register(email, password, name.trim())));
@@ -146,6 +151,8 @@ export default function Login() {
               Your session expired. Please log in again.
             </p>
           )}
+
+          <ServerWakeNotice className="mt-4" />
 
           {/* log in / sign up switch, with a sliding highlight */}
           <div

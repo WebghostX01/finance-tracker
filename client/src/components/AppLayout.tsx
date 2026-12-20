@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { LayoutDashboard, ArrowLeftRight, LogOut, Menu, Repeat, Settings, Tags, Target, Wallet } from "lucide-react";
 import { useAuth } from "../context/useAuth";
 import { useToast } from "../context/useToast";
 import ConfirmDialog from "./ConfirmDialog";
 import ServerWakeNotice from "./ServerWakeNotice";
+import PageFallback from "./PageFallback";
 import { APP_NAME } from "../config";
 import ThemeToggle from "./ThemeToggle";
 
@@ -112,7 +113,10 @@ export default function AppLayout() {
 
         <main className="mx-auto max-w-6xl p-4 lg:p-8">
           <ServerWakeNotice className="mb-6" />
-          <Outlet />
+          {/* the sidebar and top bar stay while a page's code downloads */}
+          <Suspense fallback={<PageFallback />}>
+            <Outlet />
+          </Suspense>
         </main>
       </div>
 

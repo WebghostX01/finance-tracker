@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { lazy, useSyncExternalStore } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { getCurrency, subscribeToCurrency } from "./lib/format";
 import { AuthProvider } from "./context/AuthContext";
@@ -6,14 +6,18 @@ import { ThemeProvider } from "./context/ThemeContext";
 import { ToastProvider } from "./context/ToastContext";
 import ProtectedRoute from "./components/ProtectedRoute";
 import AppLayout from "./components/AppLayout";
-import Login from "../src/Pages/Login";
-import Dashboard from "../src/Pages/Dashboard";
-import Transactions from "../src/Pages/Transactions";
-import Budgets from "../src/Pages/Budgets";
-import ImportTransactions from "../src/Pages/ImportTransactions";
-import Recurring from "../src/Pages/Recurring";
-import Categories from "../src/Pages/Categories";
-import Settings from "../src/Pages/Settings";
+import Login from "./Pages/Login";
+
+// Each page is its own file, downloaded the first time it's opened, so the login page doesn't
+// wait for the charts library, the CSV parser and every other page. (AppLayout shows a skeleton
+// while one loads.)
+const Dashboard = lazy(() => import("./Pages/Dashboard"));
+const Transactions = lazy(() => import("./Pages/Transactions"));
+const Budgets = lazy(() => import("./Pages/Budgets"));
+const ImportTransactions = lazy(() => import("./Pages/ImportTransactions"));
+const Recurring = lazy(() => import("./Pages/Recurring"));
+const Categories = lazy(() => import("./Pages/Categories"));
+const Settings = lazy(() => import("./Pages/Settings"));
 
 export default function App() {
   // switching currency re-renders every page, so amounts are re-formatted (and data refetched)
@@ -39,7 +43,7 @@ export default function App() {
                 <Route path="/import" element={<ImportTransactions />} />
                 <Route path="/recurring" element={<Recurring />} />
                 <Route path="/categories" element={<Categories />} />
-              <Route path="/settings" element={<Settings />} />
+                <Route path="/settings" element={<Settings />} />
               </Route>
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>

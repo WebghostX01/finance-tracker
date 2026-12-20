@@ -95,6 +95,11 @@ export default function Login() {
 
   // start the API booting (it sleeps when idle) while the visitor reads the page
   useEffect(wakeServer, []);
+  // while the visitor reads this page, fetch the dashboard's code, so logging in feels instant
+  useEffect(() => {
+    const timer = setTimeout(() => void import("./Dashboard"), 1000);
+    return () => clearTimeout(timer);
+  }, []);
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault();

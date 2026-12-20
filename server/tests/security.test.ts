@@ -1,7 +1,7 @@
 import { Writable } from "node:stream";
 import request from "supertest";
 import { describe, expect, it } from "vitest";
-import { createApp } from "../src/app.js";
+import { createApp, parseOrigins } from "../src/app.js";
 import { signUp } from "./helpers.js";
 
 // Each test gets its own app, so rate-limit counts start from zero.
@@ -84,6 +84,28 @@ describe("security headers", () => {
     try {
       const res = await request(createApp()).get("/health").set("Origin", "https://trackr.example");
       expect(res.headers["access-control-allow-origin"]).toBe("https://trackr.example");
+    } finally {
+      delete process.env.CLIENT_URL;
+    }
+  });
+
+  it("reads CLIENT_URL even with stray quotes, spaces or trailing slashes", async () => {
+    expect(parseOrigins(`"https://a.example/, https://b.example ,'https://c.example//'"`)).toEqual([
+      "https://a.example",
+      "https://b.example",
+      "https://c.example",
+    ]);
+    expect(parseOrigins(undefined)).toEqual(["http://localhost:5173"]);
+    expect(parseOrigins(' , "" ')).toEqual(["http://localhost:5173"]);
+
+    process.env.CLIENT_URL = '"https://trackr.example/, https://other.example"';
+    try {
+      for (const origin of ["https://trackr.example", "https://other.example"]) {
+        const res = await request(createApp()).get("/health").set("Origin", origin);
+        expect(res.headers["access-control-allow-origin"]).toBe(origin);
+      }
+      const stranger = await request(createApp()).get("/health").set("Origin", "https://evil.example");
+      expect(stranger.headers["access-control-allow-origin"]).toBeUndefined();
     } finally {
       delete process.env.CLIENT_URL;
     }

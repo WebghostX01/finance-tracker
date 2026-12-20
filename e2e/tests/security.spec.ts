@@ -6,7 +6,7 @@ import { API_URL } from "../env";
 
 const docs = (name: string) => fileURLToPath(new URL(`../../docs/${name}`, import.meta.url));
 
-test("the dark-mode script in index.html is allowed by its hash in _headers", () => {
+test("the dark-mode script in index.html is allowed by its hash in vercel.json", () => {
   const html = readFileSync(new URL("../../client/index.html", import.meta.url), "utf8");
   const script = html.match(/<script>([\s\S]*?)<\/script>/)?.[1];
   if (script === undefined) throw new Error("no inline script in index.html");
@@ -14,7 +14,7 @@ test("the dark-mode script in index.html is allowed by its hash in _headers", ()
 
   expect(
     readFileSync(HEADERS_FILE, "utf8"),
-    `index.html's inline script changed: put '${hash}' in client/public/_headers (and its Windows line-ending twin)`
+    `index.html's inline script changed: put '${hash}' in client/vercel.json's Content-Security-Policy (and its Windows line-ending twin)`
   ).toContain(hash);
 });
 

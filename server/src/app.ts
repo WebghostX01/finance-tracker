@@ -24,11 +24,22 @@ type AppOptions = {
 };
 
 // The Express app without app.listen(), so tests can import it directly.
+// CLIENT_URL lists the websites allowed to call the API, separated by commas. A browser's origin
+// never has quotes, spaces or a trailing slash, so strip any that crept in when the value was
+// pasted into the host's settings: one stray character would otherwise lock every visitor out.
+export function parseOrigins(value: string | undefined): string[] {
+  const origins = (value ?? "")
+    .split(",")
+    .map((o) => o.trim().replace(/^["']+|["']+$/g, "").trim().replace(/\/+$/, ""))
+    .filter(Boolean);
+  return origins.length > 0 ? origins : ["http://localhost:5173"];
+}
+
 export function createApp({
   rateLimits = process.env.RATE_LIMITS !== "off",
   logStream = process.env.NODE_ENV === "test" ? false : undefined,
 }: AppOptions = {}) {
-  const allowedOrigins = process.env.CLIENT_URL?.split(",") ?? ["http://localhost:5173"];
+  const allowedOrigins = parseOrigins(process.env.CLIENT_URL);
   const limiters = createRateLimiters({ enabled: rateLimits });
 
   const app = express();

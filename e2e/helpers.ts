@@ -7,17 +7,16 @@ export { expect };
 // Fixed exchange rates, so no test depends on the outside rates service.
 export const RATES = { NGN: 1, USD: 0.0008, GBP: 0.0006, EUR: 0.0007, KES: 0.09, GHS: 0.008, ZAR: 0.012, CAD: 0.001 };
 
-// The live site's security headers (client/public/_headers, which Netlify applies), with the
-// live API's address swapped for the local one. vite preview doesn't read that file, so the tests do.
+// The live site's security headers (client/vercel.json, which Vercel applies), with the live
+// API's address swapped for the local one. vite preview doesn't read that file, so the tests do.
 const LIVE_API = "https://finance-tracker-ui6h.onrender.com";
-export const HEADERS_FILE = new URL("../client/public/_headers", import.meta.url);
+export const HEADERS_FILE = new URL("../client/vercel.json", import.meta.url);
+type VercelConfig = { headers: { source: string; headers: { key: string; value: string }[] }[] };
 export function siteHeaders(): Record<string, string> {
-  const headers: Record<string, string> = {};
-  for (const line of readFileSync(HEADERS_FILE, "utf8").split(/\r?\n/)) {
-    const match = line.match(/^\s+([A-Za-z-]+):\s*(.+)$/); // "  Name: value" lines under "/*"
-    if (match) headers[match[1]] = match[2].replaceAll(LIVE_API, API_URL);
-  }
-  return headers;
+  const config = JSON.parse(readFileSync(HEADERS_FILE, "utf8")) as VercelConfig;
+  const everyPage = config.headers.find((rule) => rule.source === "/(.*)");
+  if (!everyPage) throw new Error("client/vercel.json has no headers rule for every page");
+  return Object.fromEntries(everyPage.headers.map(({ key, value }) => [key, value.replaceAll(LIVE_API, API_URL)]));
 }
 
 type CspViolation = { directive: string; blocked: string; source: string };

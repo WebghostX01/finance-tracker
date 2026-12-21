@@ -24,8 +24,15 @@ function publicUser(user: { id: number; email: string; name: string | null }) {
   return { id: user.id, email: user.email, name: user.name };
 }
 
-function signToken(userId: number) {
-  return jwt.sign({ userId }, process.env.JWT_SECRET!, { expiresIn: "7d" });
+// v: the user's session version when the token was issued (middleware/auth.ts checks it)
+function signToken(user: { id: number; tokenVersion: number }) {
+  return jwt.sign({ userId: user.id, v: user.tokenVersion }, process.env.JWT_SECRET!, { expiresIn: "7d" });
+}
+
+// ends every login the user has, then returns a fresh token for the device that asked
+async function endOtherSessions(userId: number, data: { passwordHash?: string } = {}) {
+  const user = await prisma.user.update({ where: { id: userId }, data: { ...data, tokenVersion: { increment: 1 } } });
+  return signToken(user);
 }
 
 router.post("/register", async (req, res) => {
@@ -50,7 +57,7 @@ router.post("/register", async (req, res) => {
   const passwordHash = await bcrypt.hash(password, 10);
   const user = await prisma.user.create({ data: { email, name: name ?? null, passwordHash } });
 
-  res.status(201).json({ token: signToken(user.id), user: publicUser(user) });
+  res.status(201).json({ token: signToken(user), user: publicUser(user) });
 });
 
 router.post("/login", async (req, res) => {
@@ -77,7 +84,7 @@ router.post("/login", async (req, res) => {
     return;
   }
 
-  res.json({ token: signToken(user.id), user: publicUser(user) });
+  res.json({ token: signToken(user), user: publicUser(user) });
 });
 
 // The signed-in user, after checking their password. Answers with 400 rather than 401 for a wrong
@@ -137,11 +144,21 @@ router.put("/password", requireAuth, async (req, res) => {
     return;
   }
 
-  await prisma.user.update({
-    where: { id: userId },
-    data: { passwordHash: await bcrypt.hash(newPassword, 10) },
-  });
-  res.status(204).send();
+  // a new password signs out every other device; this one gets a fresh token
+  const token = await endOtherSessions(userId, { passwordHash: await bcrypt.hash(newPassword, 10) });
+  res.json({ token });
+});
+
+// SIGN OUT OTHER DEVICES: every other login ends; this device gets a fresh token
+router.post("/logout-others", requireAuth, async (req, res) => {
+  const userId = (req as AuthRequest).userId!;
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { email: true } });
+  if (user?.email === DEMO_EMAIL) {
+    // one visitor would sign out everyone else using the shared demo
+    res.status(403).json({ error: "The demo account can't be changed" });
+    return;
+  }
+  res.json({ token: await endOtherSessions(userId) });
 });
 
 // DELETE ACCOUNT, with everything in it

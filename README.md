@@ -28,7 +28,7 @@ Trackr is a full-stack web app for tracking income and expenses. It shows where 
 - **Savings goals:** save towards something (a laptop, an emergency fund) with an optional target date. Record money as you set it aside or take it out, and each goal shows its progress, your pace over the last 3 months, when you'll reach it at that pace, how much a month would hit the target date, and whether you're on track, behind or overdue. Reaching a goal is celebrated. Money set aside isn't counted as spending.
 - **Categories:** each user has their own and can create them while adding a transaction. Rename them, or delete one by moving its transactions and recurring rules into another, which also merges duplicates. Names are unique per user, ignoring case.
 - **Currencies:** amounts are stored in naira and can be shown in USD, GBP, EUR, KES, GHS, ZAR or CAD at daily exchange rates. Every amount field has its own currency picker, so you can enter $10 while viewing naira; it shows the naira value and is saved in naira at today's rate. Imported statements are read in the chosen currency.
-- **Settings:** set your name for the dashboard greeting, switch between light, dark or system theme (also from the top bar), choose a currency, change your password, export all your data, or permanently delete your account and everything in it. The shared demo account can't change its password or be deleted.
+- **Settings:** set your name for the dashboard greeting, switch between light, dark or system theme (also from the top bar), choose a currency, change your password (which signs out every other device), sign out other devices on demand, export all your data, or permanently delete your account and everything in it. The shared demo account can't change its password, sign out other devices or be deleted.
 - **Look and feel:** Inter font, dark mode with no flash on load, toast notifications, keyboard-friendly dropdowns and dialogs, its own date and month pickers that look the same in every browser, and a layout that works on phones. Logging out asks for confirmation first. Animations respect the device's reduce-motion setting, and the app has its own icon for browser tabs and iPhone home screens.
 - **Data isolation:** every query is scoped to the signed-in user, so no one can read or change anyone else's data. Automated tests check this.
 
@@ -79,7 +79,8 @@ e2e/
 | POST   | `/auth/register`                | Create an account, returns a token                   |
 | POST   | `/auth/login`                   | Log in, returns a token                              |
 | PATCH  | `/auth/profile`                 | Set your name (`{ name }`)                           |
-| PUT    | `/auth/password`                | Change your password (needs the current one)         |
+| PUT    | `/auth/password`                | Change your password (needs the current one); signs out other devices and returns a fresh token |
+| POST   | `/auth/logout-others`           | Sign out every other device; returns a fresh token for this one |
 | DELETE | `/auth/account`                 | Delete your account and all its data (needs your password) |
 | GET    | `/categories`                   | List your categories, with how many transactions and recurring rules use each |
 | POST   | `/categories`                   | Create a category (names are unique, ignoring case)  |
@@ -125,6 +126,7 @@ Every route except `/auth/register`, `/auth/login`, `/rates` and `/health` requi
 - **PDF tables are rebuilt from text positions.** A PDF has no table inside it, only text placed at x/y coordinates. Trackr groups text into lines, finds the header line, assigns each piece to the column whose header sits above it, and joins wrapped descriptions onto their row. It works for text-based statements; scanned (image) PDFs are detected and the user is asked for a CSV or Excel file instead.
 - **Exports are safe to open in Excel.** Cells starting with `=`, `+`, `-` or `@` are prefixed with `'`, so a note like `=HYPERLINK(...)` can't run as a formula (CSV injection).
 - **Recurring transactions catch up on request instead of using a scheduler.** The API runs on Render's free plan, which sleeps when idle, so a nightly job can't be relied on. Before any request that reads transactions, the server creates the occurrences that have come due since the user's last visit (one indexed query when nothing is due). A unique constraint on (rule, date) makes it impossible for two simultaneous requests to create the same occurrence twice, and dates are always counted from the rule's start date, so "monthly on the 31st" lands on 28/29 Feb and is back on the 31st in March.
+- **Logins that can be taken back.** A JWT is valid until it expires, so on its own it can't be revoked. Each user has a `tokenVersion`; every token records the version it was issued under, and the auth check refuses tokens with an older one. Signing out other devices (or changing the password) raises the version, ending every existing login at once, and hands the device that asked a fresh token. The cost is one primary-key lookup per request, which also means a deleted account's token stops working immediately. Tokens from before this feature carry no version, count as 0 and keep working, so deploying it signed no one out.
 - **Defence in depth for logins.** Rate limits stop password guessing, the API sends `helmet`'s security headers, and the web app has a strict Content-Security-Policy (`client/vercel.json`): only its own scripts run and it only talks to the API. That matters because the login token lives in `localStorage`, where an injected script could read it; the policy is what stops such a script running. The one inline script is allowed by its hash, not by allowing inline scripts in general. Limits are counted in memory, which suits one server; several would need a shared store such as Redis.
 - **Cursor pagination, not page numbers.** The list returns 50 rows and an opaque cursor pointing at the last one; the next request continues straight after it. With `?page=N`, adding or deleting a transaction shifts every later page, so rows repeat or go missing, and the database has to count past all the skipped rows. A cursor avoids both, and the `(userId, date)` index takes the database straight to it. Rows are ordered by date, then ID, so same-day transactions never swap places between pages.
 - **A demo that cleans itself up, with no scheduler.** The first demo login of each day (after midnight in Lagos) rebuilds the demo account with fresh sample data, dated relative to today, before logging the visitor in. A nightly job would need a scheduler and the database password stored somewhere else, and the free server is often asleep at night anyway. The account's `createdAt` records when it was last rebuilt, so this needs no extra table, and an in-memory lock means simultaneous first logins rebuild it only once (fine for one server; several would need a database lock).
@@ -173,7 +175,7 @@ npm run dev                     # http://localhost:5173
 
 ## Running tests
 
-The API tests (196) send real HTTP requests through Express to a real Postgres database. They cover:
+The API tests (205) send real HTTP requests through Express to a real Postgres database. They cover:
 
 - sign-up and login
 - every transaction, category and summary endpoint, including validation
@@ -184,6 +186,7 @@ The API tests (196) send real HTTP requests through Express to a real Postgres d
 - categories: renaming, duplicate names ignoring case, and deleting by moving transactions and rules into another category
 - CSV import and export: escaping, formula protection, duplicate detection, the all-or-nothing import and the 1,000-row limit
 - accounts: setting a name, changing the password, deleting an account and everything in it, and the demo account's protections
+- sessions: signing out other devices (and changing the password) ends every other login, older tokens without a version, deleted accounts, and forged or expired tokens
 - the daily demo reset: it rebuilds a stale demo exactly once even with simultaneous logins, leaves today's alone, never runs on an ordinary login, and changes day at midnight in Lagos
 - exchange rates: caching, falling back to the last good rates, and outages (the rates service is faked)
 - recurring transactions: month-end and leap-year dates, catching up without duplicates (even with simultaneous requests), pause and resume, end dates, and edits that only change future occurrences
@@ -203,9 +206,10 @@ The client has 18 unit tests too (`cd client && npm test`), for the statement re
 
 ### End-to-end tests
 
-The `e2e/` folder holds 45 [Playwright](https://playwright.dev) tests that drive a real Chromium browser against the built web app and the real API. Each test signs up its own user, so they run in parallel without affecting each other. They cover:
+The `e2e/` folder holds 47 [Playwright](https://playwright.dev) tests that drive a real Chromium browser against the built web app and the real API. Each test signs up its own user, so they run in parallel without affecting each other. They cover:
 
 - sign-up with a name, login, a wrong password, logging out (with its confirmation), and an expired login
+- signing out other devices, with two browser sessions: the other one is sent to log in again, this one stays signed in
 - adding, editing, deleting and filtering transactions, loading long lists 50 at a time, and adding income from the dashboard
 - code splitting: every page opens directly, the login page loads no other page's code (except the dashboard's, fetched in the background), and a page whose file fails to download recovers with one reload
 - budgets and the dashboard's over-budget alert
@@ -241,7 +245,7 @@ GitHub Actions runs all of these on every push and pull request: the API tests a
 - [x] Automated API tests and CI
 - [x] Dark mode, Settings page and a redesigned login
 - [x] Multiple currencies with daily exchange rates
-- [ ] Sign out other devices after a password change (needs server-side sessions)
+- [x] Sign out other devices, also after a password change
 - [x] Savings goals with a projected completion date
 - [x] Spending insights: month-over-month changes in plain English
 

@@ -8,6 +8,7 @@ import { useAuth } from "../context/useAuth";
 import { useTheme, type ThemeChoice } from "../context/useTheme";
 import { useToast } from "../context/useToast";
 import Select from "../components/Select";
+import ConfirmDialog from "../components/ConfirmDialog";
 
 const inputClass =
   "mt-1 w-full rounded-lg border border-slate-300 bg-surface px-3 py-2 text-sm outline-none focus:border-blue-500 disabled:opacity-50";
@@ -75,8 +76,52 @@ function ThemePicker() {
   );
 }
 
+// Ends every other login: lost phones, shared computers. This device stays signed in.
+function SignOutOthers({ disabled }: { disabled: boolean }) {
+  const toast = useToast();
+  const { replaceToken } = useAuth();
+  const [confirming, setConfirming] = useState(false);
+  const [error, setError] = useState("");
+
+  async function signOut() {
+    setError("");
+    try {
+      const { data } = await api.post<{ token: string }>("/auth/logout-others");
+      replaceToken(data.token);
+      toast.success("Signed out of every other device");
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+  }
+
+  return (
+    <>
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={() => setConfirming(true)}
+        className="rounded-lg border border-slate-300 bg-surface px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+      >
+        Sign out other devices
+      </button>
+      {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
+      <ConfirmDialog
+        open={confirming}
+        title="Sign out other devices?"
+        message="Every other phone, tablet or browser signed in to your account will need to log in again. You'll stay signed in here."
+        confirmLabel="Sign out others"
+        busyLabel="Signing out..."
+        tone="neutral"
+        onConfirm={signOut}
+        onClose={() => setConfirming(false)}
+      />
+    </>
+  );
+}
+
 function PasswordForm({ disabled }: { disabled: boolean }) {
   const toast = useToast();
+  const { replaceToken } = useAuth();
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -92,8 +137,9 @@ function PasswordForm({ disabled }: { disabled: boolean }) {
     setError("");
     setSaving(true);
     try {
-      await api.put("/auth/password", { currentPassword: current, newPassword: next });
-      toast.success("Password changed");
+      const { data } = await api.put<{ token: string }>("/auth/password", { currentPassword: current, newPassword: next });
+      replaceToken(data.token); // the old one no longer works
+      toast.success("Password changed. You've been signed out everywhere else.");
       setCurrent("");
       setNext("");
       setConfirm("");
@@ -353,6 +399,14 @@ export default function Settings() {
       <Section title="Password" description="Use at least 8 characters.">
         {demoNote}
         <PasswordForm disabled={isDemo} />
+      </Section>
+
+      <Section
+        title="Devices"
+        description="Lost a phone or used a shared computer? Sign out everywhere else. Changing your password does this too."
+      >
+        {demoNote}
+        <SignOutOthers disabled={isDemo} />
       </Section>
 
       <Section title="Your data" description="Download every transaction as a CSV file, ready for Excel or Google Sheets. Exported amounts are in naira.">

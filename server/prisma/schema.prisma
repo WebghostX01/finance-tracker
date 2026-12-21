@@ -28,6 +28,7 @@ model User {
   email        String        @unique
   name         String?       // shown on the dashboard; null for accounts made before names existed
   passwordHash String
+  tokenVersion Int           @default(0) // logins carry it; raising it signs out every device
   createdAt    DateTime      @default(now())
   categories   Category[]
   transactions Transaction[]

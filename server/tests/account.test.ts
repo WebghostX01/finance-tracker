@@ -59,7 +59,8 @@ describe("PUT /auth/password", () => {
 
     const res = await changePassword(token, { currentPassword: "password123", newPassword: "betterpass456" });
 
-    expect(res.status).toBe(204);
+    expect(res.status).toBe(200);
+    expect(res.body.token).toEqual(expect.any(String)); // this device stays signed in
     expect((await login("ada@example.com", "betterpass456")).status).toBe(200);
     expect((await login("ada@example.com", "password123")).status).toBe(401);
   });

@@ -8,6 +8,8 @@ export type AuthContextType = {
   login: (email: string, password: string) => Promise<void>;
   register: (email: string, password: string, name: string) => Promise<void>;
   updateUser: (user: User) => void;
+  // swap in a fresh login token (after signing out other devices), staying signed in
+  replaceToken: (token: string) => void;
   logout: () => void;
 };
 

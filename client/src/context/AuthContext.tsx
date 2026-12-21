@@ -38,6 +38,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         login: (email, password) => authenticate("login", { email, password }),
         register: (email, password, name) => authenticate("register", { email, password, name }),
         updateUser,
+        replaceToken: (token) => localStorage.setItem("token", token),
         logout,
       }}
     >

@@ -338,12 +338,13 @@ export default function Settings() {
     }
   }
 
-  const demoNote = isDemo && (
-    <p className="mb-3 max-w-md rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
-      This is the shared demo account, so its password can't be changed and it can't be deleted. Create your own
-      account to try these.
-    </p>
-  );
+  // shown in each section the demo account can't use, saying what's locked there
+  const demoNote = (locked: string) =>
+    isDemo && (
+      <p className="mb-3 max-w-md rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
+        This is the shared demo account, so {locked}. Create your own account to try this.
+      </p>
+    );
 
   return (
     <div className="space-y-6">
@@ -397,7 +398,7 @@ export default function Settings() {
       </Section>
 
       <Section title="Password" description="Use at least 8 characters.">
-        {demoNote}
+        {demoNote("its password can't be changed")}
         <PasswordForm disabled={isDemo} />
       </Section>
 
@@ -405,7 +406,7 @@ export default function Settings() {
         title="Devices"
         description="Lost a phone or used a shared computer? Sign out everywhere else. Changing your password does this too."
       >
-        {demoNote}
+        {demoNote("it can't sign out other devices: that would sign out everyone else exploring it")}
         <SignOutOthers disabled={isDemo} />
       </Section>
 
@@ -421,7 +422,7 @@ export default function Settings() {
       </Section>
 
       <Section title="Delete account" description="Remove your account and everything in it." danger>
-        {demoNote}
+        {demoNote("it can't be deleted")}
         <DeleteAccount disabled={isDemo} />
       </Section>
     </div>

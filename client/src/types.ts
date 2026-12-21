@@ -92,3 +92,22 @@ export type Goal = {
 
 // money added to a goal (positive) or withdrawn (negative)
 export type GoalEntry = { id: number; goalId: number; amount: string; date: string; note: string | null };
+
+// GET /insights: facts about a month's spending, most important first. Amounts are in naira.
+type Tone = "good" | "warning" | "neutral";
+export type Insight =
+  | { kind: "budget_over"; tone: "warning"; category: string; budget: number; spent: number }
+  | { kind: "budget_pace"; tone: "warning"; category: string; budget: number; spent: number; overOn: string }
+  | { kind: "pace"; tone: Tone; direction: "up" | "down" | "same"; percent: number; current: number; previous: number }
+  | { kind: "category_change"; tone: Tone; category: string; current: number; previous: number; percent: number | null }
+  | { kind: "savings_rate"; tone: Tone; rate: number; previousRate: number | null }
+  | { kind: "top_share"; tone: "neutral"; category: string; percent: number; total: number }
+  | { kind: "largest_expense"; tone: "neutral"; category: string; amount: number; date: string; note: string | null };
+
+export type InsightsResponse = {
+  month: string; // YYYY-MM described
+  comparedWith: string;
+  period: "month_to_date" | "full_month";
+  days: number;
+  insights: Insight[];
+};

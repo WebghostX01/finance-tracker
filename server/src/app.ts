@@ -11,6 +11,7 @@ import budgetsRouter from "./routes/budgets.js";
 import importExportRouter from "./routes/importExport.js";
 import recurringRouter from "./routes/recurring.js";
 import goalsRouter from "./routes/goals.js";
+import insightsRouter from "./routes/insights.js";
 import ratesRouter from "./routes/rates.js";
 import { requireAuth } from "./middleware/auth.js";
 import { catchUpRecurring } from "./lib/recurring.js";
@@ -99,6 +100,7 @@ export function createApp({
   app.use("/budgets", budgetsRouter);
   app.use("/recurring", recurringRouter);
   app.use("/goals", goalsRouter);
+  app.use("/insights", insightsRouter);
 
   return app;
 }

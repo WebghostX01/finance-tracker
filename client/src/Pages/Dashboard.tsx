@@ -1,4 +1,4 @@
-import { AlertTriangle, ArrowDownCircle, ArrowUpCircle, BarChart3, CalendarClock, PieChart, PiggyBank, Plus, Target, Wallet } from "lucide-react";
+import { AlertTriangle, ArrowDownCircle, ArrowUpCircle, BarChart3, CalendarClock, Lightbulb, PieChart, PiggyBank, Plus, Target, Wallet } from "lucide-react";
 import { Link } from "react-router-dom";
 import BudgetProgress from "../components/BudgetProgress";
 import { useApiGet } from "../hooks/useApiGet";
@@ -10,7 +10,8 @@ import { useMonthly } from "../hooks/useMonthly";
 import { formatMoney, percentChange } from "../lib/format";
 import { useState } from "react";
 import TransactionModal from "../components/TransactionsModal";
-import type { BudgetsResponse, Goal, RecurringRule, TransactionType } from "../types";
+import type { BudgetsResponse, Goal, InsightsResponse, RecurringRule, TransactionType } from "../types";
+import InsightsCard from "../components/InsightsCard";
 import SavingsGoalsCard from "../components/SavingsGoalsCard";
 import UpcomingRecurring from "../components/UpcomingRecurring";
 import IncomeExpenseChart from "../components/IncomeExpenseChart";
@@ -54,6 +55,7 @@ export default function Dashboard() {
   const { data: budgetData, refetch: refetchBudgets } = useApiGet<BudgetsResponse>("/budgets");
   const { data: recurring, refetch: refetchRecurring } = useApiGet<RecurringRule[]>("/recurring");
   const { data: goals } = useApiGet<Goal[]>("/goals");
+  const { data: insights, refetch: refetchInsights } = useApiGet<InsightsResponse>("/insights");
   const budgets = budgetData?.budgets;
   const overBudget = budgets?.filter((b) => b.status === "over") ?? [];
 
@@ -166,6 +168,10 @@ export default function Dashboard() {
         </Card>
       </div>
 
+      <Card title="Insights" icon={<Lightbulb size={16} />}>
+        {insights ? <InsightsCard data={insights} skip={["budget_over"]} /> : <Placeholder className="h-16 w-full" />}
+      </Card>
+
       {/* chart + breakdown (next steps) */}
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <Card title="Income vs Expenses" icon={<BarChart3 size={16} />} className="lg:col-span-2">
@@ -221,6 +227,7 @@ export default function Dashboard() {
             refetchMonthly();
             refetchBudgets();
             refetchRecurring();
+            refetchInsights();
         }}
       />
     </div>

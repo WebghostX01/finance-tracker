@@ -20,6 +20,7 @@ Trackr is a full-stack web app for tracking income and expenses. It shows where 
   - month-on-month change for income and expenses
   - six-month income vs expense chart
   - spending breakdown by category
+  - **insights in plain English**, for example "You've spent 19% less than at this point last month" or "At this pace, Transport goes over its budget around 24 Dec"
 - **Budgets:** set a monthly spending limit per category and track it with progress bars. A bar turns amber at 80% and red at 100%, and the dashboard warns you when a category goes over budget.
 - **Statement import (CSV, Excel, PDF):** upload a bank statement and map its columns (dates in any common format, separate debit and credit columns or one signed amount). Account details above the table are skipped automatically, password-protected PDFs can be unlocked, and a preview flags duplicates and invalid rows before anything is saved. The file is read in the browser and never uploaded. Try it with the sample statement as [CSV](docs/sample-bank-statement.csv), [Excel](docs/sample-bank-statement.xlsx) or [PDF](docs/sample-bank-statement.pdf).
 - **CSV export:** download the transactions you are viewing, ready for Excel or Google Sheets.
@@ -93,6 +94,7 @@ e2e/
 | DELETE | `/transactions/:id`             | Delete a transaction                                 |
 | GET    | `/summary?month=YYYY-MM`        | Totals, change vs previous month, spending by category |
 | GET    | `/summary/monthly?months=6`     | Income and expenses for each of the last N months    |
+| GET    | `/insights?month=YYYY-MM`       | Up to 5 spending insights for the month, most important first |
 | GET    | `/rates`                        | Daily exchange rates from naira (public, cached for 12 hours) |
 | GET    | `/recurring`                    | List your recurring rules, with status and next date |
 | POST   | `/recurring`                    | Create a rule; occurrences up to today are added straight away |
@@ -129,6 +131,7 @@ Every route except `/auth/register`, `/auth/login`, `/rates` and `/health` requi
 - **Each page loads its own code.** Pages are split into separate files with React's `lazy`, so the login page downloads 125 kB of compressed JavaScript instead of 291 kB: the charts library, the statement parsers and the other pages arrive only when needed. While a visitor reads the login page, the dashboard's file downloads in the background, so logging in still feels instant. After a deploy, a tab that was already open would ask for files that no longer exist; the app notices and reloads once to pick up the new version instead of showing a blank page.
 - **Logs without secrets.** Each request is logged as one JSON line (method, path, status, time, user ID) for Render's log view. Bodies and headers are never logged, so passwords, tokens and statements stay out, and `/health` is skipped so uptime pings don't drown everything else.
 - **One stored currency, converted at the edges.** Every amount is saved in naira, so totals, budgets and duplicate detection never mix currencies. The chosen currency only changes how amounts are shown and how typed amounts are read; an edited amount the user didn't touch keeps its exact stored value, so converting back and forth can't nudge it. Rates come from a free daily feed, cached on the server for 12 hours, and the last good rates are kept if a refresh fails.
+- **Insights come from rules, not AI.** Each insight is a plain rule (spending pace, the category that moved most, budgets on course to go over, income kept, a category's share, the largest expense), so it's free, private, instant and fully testable. The server returns facts as data and the web app words them, so amounts follow the currency setting. A month in progress is compared with the same number of days of the previous month, not all of it, so the 5th of the month doesn't always look cheap; in a month's first 3 days the card reviews last month instead.
 - **A budget is a nullable column on `Category`, not a separate table.** Each category has at most one monthly limit, so a column is the simplest correct model. Spending against it is calculated when requested, never stored, so it can't go stale.
 
 ## Running locally
@@ -170,7 +173,7 @@ npm run dev                     # http://localhost:5173
 
 ## Running tests
 
-The API tests (182) send real HTTP requests through Express to a real Postgres database. They cover:
+The API tests (196) send real HTTP requests through Express to a real Postgres database. They cover:
 
 - sign-up and login
 - every transaction, category and summary endpoint, including validation
@@ -184,6 +187,7 @@ The API tests (182) send real HTTP requests through Express to a real Postgres d
 - the daily demo reset: it rebuilds a stale demo exactly once even with simultaneous logins, leaves today's alone, never runs on an ordinary login, and changes day at midnight in Lagos
 - exchange rates: caching, falling back to the last good rates, and outages (the rates service is faked)
 - recurring transactions: month-end and leap-year dates, catching up without duplicates (even with simultaneous requests), pause and resume, end dates, and edits that only change future occurrences
+- spending insights: each rule with exact numbers, same-days comparisons, the early-month review, budget projections, and that no other user's data leaks in
 - savings goals: pace, projections and status for every case (month ends, no recent saving, a passed target date), exact sums with no floating-point drift, withdrawals that can't go below zero even when sent simultaneously, and that saving doesn't count as spending
 
 The tests empty their database before each test, so they use a **separate** throwaway database, never the one in `DATABASE_URL`. If `TEST_DATABASE_URL` is missing, the same as `DATABASE_URL`, or points at a hosted Neon database, the tests refuse to run.
@@ -199,13 +203,14 @@ The client has 18 unit tests too (`cd client && npm test`), for the statement re
 
 ### End-to-end tests
 
-The `e2e/` folder holds 42 [Playwright](https://playwright.dev) tests that drive a real Chromium browser against the built web app and the real API. Each test signs up its own user, so they run in parallel without affecting each other. They cover:
+The `e2e/` folder holds 45 [Playwright](https://playwright.dev) tests that drive a real Chromium browser against the built web app and the real API. Each test signs up its own user, so they run in parallel without affecting each other. They cover:
 
 - sign-up with a name, login, a wrong password, logging out (with its confirmation), and an expired login
 - adding, editing, deleting and filtering transactions, loading long lists 50 at a time, and adding income from the dashboard
 - code splitting: every page opens directly, the login page loads no other page's code (except the dashboard's, fetched in the background), and a page whose file fails to download recovers with one reload
 - budgets and the dashboard's over-budget alert
 - recurring transactions, set up from the add form, plus pausing and resuming
+- dashboard insights for a new user, for a month with spending, and for the demo account
 - savings goals: creating, adding and withdrawing money, the projection, reaching a goal, editing and deleting, and the demo's goals
 - importing the sample statement (15 new, then 15 duplicates on a second import) and exporting a CSV
 - dark mode surviving a reload with no white flash, switching currency, and changing your name
@@ -238,7 +243,7 @@ GitHub Actions runs all of these on every push and pull request: the API tests a
 - [x] Multiple currencies with daily exchange rates
 - [ ] Sign out other devices after a password change (needs server-side sessions)
 - [x] Savings goals with a projected completion date
-- [ ] Spending insights: month-over-month changes in plain English
+- [x] Spending insights: month-over-month changes in plain English
 
 ## License
 

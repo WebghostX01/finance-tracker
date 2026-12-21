@@ -79,10 +79,11 @@ export default function InsightsCard({ data, skip = [] }: { data: InsightsRespon
           const { icon: Icon, text } = describe(i, data);
           return (
             <li key={i.kind} className="flex items-start gap-3 text-sm text-slate-700" data-tone={i.tone}>
-              <span className={`mt-0.5 rounded-md p-1.5 ${toneClass[i.tone]}`}>
+              {/* the icon box is 26px tall and the text line 20px: 3px of padding centres the first line on the icon */}
+              <span className={`shrink-0 rounded-md p-1.5 ${toneClass[i.tone]}`}>
                 <Icon size={14} aria-hidden />
               </span>
-              <span className="pt-0.5">{text}</span>
+              <span className="pt-[3px]">{text}</span>
             </li>
           );
         })}

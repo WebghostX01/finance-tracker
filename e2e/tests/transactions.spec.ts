@@ -173,3 +173,25 @@ test("the date picker sets the date and won't pick days outside the allowed rang
     await expect(calendar.getByRole("button", { name: /previous month/i })).toHaveAttribute("aria-disabled", "true");
   }
 });
+
+test("opening the date picker doesn't scroll the page behind the form", async ({ page, request }) => {
+  await page.setViewportSize({ width: 1280, height: 600 });
+  const user = await newUser(request);
+  const cat = await apiPost<{ id: number }>(request, user, "/categories", { name: "Food" });
+  for (let i = 0; i < 25; i++) await apiPost(request, user, "/transactions", { amount: 100, type: "EXPENSE", date: today(), categoryId: cat.id });
+  await signInAs(page, user, "/transactions");
+  await expect(page.getByRole("listitem")).toHaveCount(25);
+
+  // edit a transaction far down the list
+  await page.mouse.wheel(0, 2000);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  await page.getByRole("button", { name: /edit/i }).last().click();
+  const dialog = page.getByRole("dialog");
+  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
+  const before = await page.evaluate(() => window.scrollY);
+
+  await dialog.getByLabel("Date", { exact: true }).click();
+  await expect(page.locator(".trackr-calendar [aria-selected=true] button")).toBeFocused(); // keyboard users still land on the day
+  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
+  expect(await page.evaluate(() => window.scrollY)).toBe(before);
+});

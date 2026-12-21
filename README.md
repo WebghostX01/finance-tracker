@@ -199,7 +199,7 @@ The client has 18 unit tests too (`cd client && npm test`), for the statement re
 
 ### End-to-end tests
 
-The `e2e/` folder holds 41 [Playwright](https://playwright.dev) tests that drive a real Chromium browser against the built web app and the real API. Each test signs up its own user, so they run in parallel without affecting each other. They cover:
+The `e2e/` folder holds 42 [Playwright](https://playwright.dev) tests that drive a real Chromium browser against the built web app and the real API. Each test signs up its own user, so they run in parallel without affecting each other. They cover:
 
 - sign-up with a name, login, a wrong password, logging out (with its confirmation), and an expired login
 - adding, editing, deleting and filtering transactions, loading long lists 50 at a time, and adding income from the dashboard

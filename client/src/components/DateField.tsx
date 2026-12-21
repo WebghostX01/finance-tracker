@@ -1,7 +1,7 @@
-import { useId } from "react";
+import { useEffect, useId, useRef } from "react";
 import { Popover, PopoverButton, PopoverPanel } from "@headlessui/react";
 import { CalendarDays } from "lucide-react";
-import { DayPicker, type Matcher } from "react-day-picker";
+import { DayPicker, type DayButtonProps, type Matcher } from "react-day-picker";
 import "react-day-picker/style.css";
 
 type Props = {
@@ -22,6 +22,18 @@ const parseDay = (s: string) => {
 const toDay = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const todayString = () => new Date().toISOString().slice(0, 10); // the same "today" the forms default to
+
+// The calendar's day button, moving keyboard focus without scrolling. The calendar focuses the
+// selected day as it opens, a moment before it's positioned under the field; a normal focus() would
+// scroll the page towards where the calendar briefly was.
+function DayButton({ day, modifiers, ...props }: DayButtonProps) {
+  void day; // the calendar's own data, not a button attribute
+  const ref = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (modifiers.focused) ref.current?.focus({ preventScroll: true });
+  }, [modifiers.focused]);
+  return <button ref={ref} {...props} />;
+}
 
 const shown = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
@@ -77,6 +89,7 @@ export default function DateField({ label, value, onChange, min, max, optional, 
                 }}
                 disabled={disabled}
                 captionLayout="dropdown"
+                components={{ DayButton }}
                 startMonth={startMonth}
                 endMonth={endMonth}
                 weekStartsOn={1}

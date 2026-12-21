@@ -1,8 +1,10 @@
 import { useState, type FormEvent } from "react";
 import axios from "axios";
 import { api } from "../lib/api";
-import { formatMoney, getCurrency, isConverted, toNaira } from "../lib/format";
+import { amountToNaira, formatMoney, getCurrency } from "../lib/format";
 import { useToast } from "../context/useToast";
+import AmountField from "./AmountField";
+import DateField from "./DateField";
 import Modal from "./Modal";
 import type { Goal } from "../types";
 
@@ -16,6 +18,7 @@ type Props = {
   onSaved: () => void;
 };
 
+const RATES_ERROR = "Couldn't load exchange rates. Try again, or switch the amount to NGN.";
 const inputClass =
   "block w-full rounded-lg border border-slate-300 bg-surface px-3 py-2 text-sm outline-none focus:border-blue-500";
 
@@ -32,6 +35,7 @@ function EntryForm({ goal, mode, onClose, onSaved }: Omit<Props, "open"> & { goa
   const toast = useToast();
   const today = new Date().toISOString().slice(0, 10);
   const [amount, setAmount] = useState("");
+  const [amountCurrency, setAmountCurrency] = useState(getCurrency());
   const [date, setDate] = useState(today);
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
@@ -39,10 +43,14 @@ function EntryForm({ goal, mode, onClose, onSaved }: Omit<Props, "open"> & { goa
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
+    const naira = amountToNaira(Number(amount), amountCurrency);
+    if (naira === null) {
+      setError(RATES_ERROR);
+      return;
+    }
     setError("");
     setSaving(true);
     try {
-      const naira = toNaira(Number(amount));
       const { data } = await api.post<{ goal: Goal; reachedNow: boolean }>(`/goals/${goal.id}/entries`, {
         amount: mode === "add" ? naira : -naira,
         date,
@@ -67,30 +75,16 @@ function EntryForm({ goal, mode, onClose, onSaved }: Omit<Props, "open"> & { goa
       </p>
 
       <div className="grid grid-cols-2 gap-3">
-        <label className="block min-w-0 text-sm text-slate-600">
-          Amount{isConverted() && ` (${getCurrency()})`}
-          <input
-            type="number"
-            step="0.01"
-            min="0.01"
-            required
-            autoFocus
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-            className={`${inputClass} mt-1`}
-          />
-        </label>
-        <label className="block min-w-0 text-sm text-slate-600">
-          Date
-          <input
-            type="date"
-            required
-            max={today}
-            value={date}
-            onChange={(e) => setDate(e.target.value)}
-            className={`${inputClass} mt-1`}
-          />
-        </label>
+        <AmountField
+          label="Amount"
+          required
+          autoFocus
+          value={amount}
+          onChange={setAmount}
+          currency={amountCurrency}
+          onCurrencyChange={setAmountCurrency}
+        />
+        <DateField label="Date" max={today} value={date} onChange={setDate} />
       </div>
 
       <label className="block min-w-0 text-sm text-slate-600">

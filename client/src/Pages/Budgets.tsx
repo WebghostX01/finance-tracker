@@ -1,14 +1,12 @@
 import { useState, type FormEvent } from "react";
 import axios from "axios";
 import { api } from "../lib/api";
-import { getCurrency, isConverted, toDisplay, toNaira } from "../lib/format";
+import { amountToNaira, getCurrency, toDisplay } from "../lib/format";
 import { useApiGet } from "../hooks/useApiGet";
+import AmountField from "../components/AmountField";
 import BudgetProgress from "../components/BudgetProgress";
 import { useToast } from "../context/useToast";
 import type { Budget, BudgetsResponse, Category } from "../types";
-
-const inputClass =
-  "w-36 rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500";
 
 function errorMessage(err: unknown) {
   return axios.isAxiosError(err) ? err.response?.data?.error ?? "Could not reach the server" : "Something went wrong";
@@ -18,6 +16,9 @@ function BudgetRow({ category, budget, onSaved }: { category: Category; budget?:
   // shown and typed in the currency on screen; saved in naira
   const current = category.monthlyBudget === null ? "" : String(toDisplay(Number(category.monthlyBudget)));
   const [value, setValue] = useState(current);
+  // the limit can be typed in any currency; it starts as the one on screen
+  const initialCurrency = getCurrency();
+  const [currency, setCurrency] = useState(initialCurrency);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const toast = useToast();
@@ -38,31 +39,33 @@ function BudgetRow({ category, budget, onSaved }: { category: Category; budget?:
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    save(toNaira(Number(value)));
+    const naira = amountToNaira(Number(value), currency);
+    if (naira === null) {
+      setError("Couldn't load exchange rates. Try again, or switch the amount to NGN.");
+      return;
+    }
+    save(naira);
   }
 
   return (
     <li className="px-4 py-4">
       <form onSubmit={handleSubmit} className="flex flex-wrap items-center gap-3">
         <span className="min-w-32 flex-1 font-medium text-slate-900">{category.name}</span>
-        <label className="sr-only" htmlFor={`budget-${category.id}`}>
-          Monthly budget for {category.name}
-          {isConverted() && ` (${getCurrency()})`}
-        </label>
-        <input
-          id={`budget-${category.id}`}
-          type="number"
+        <AmountField
+          label={`Monthly budget for ${category.name}`}
+          hideLabel
           min="1"
-          step="0.01"
           required
           placeholder="No budget"
           value={value}
-          onChange={(e) => setValue(e.target.value)}
-          className={inputClass}
+          onChange={setValue}
+          currency={currency}
+          onCurrencyChange={setCurrency}
+          className="w-48"
         />
         <button
           type="submit"
-          disabled={saving || value === current}
+          disabled={saving || (value === current && currency === initialCurrency)}
           className="rounded-lg bg-slate-900 px-3 py-2 text-sm font-medium text-inverse hover:bg-slate-800 disabled:opacity-40"
         >
           {saving ? "Saving..." : "Save"}

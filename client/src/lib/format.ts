@@ -87,6 +87,20 @@ export const toDisplay = (naira: number) => Math.round(naira * rate * 100) / 100
 export const toNaira = (amount: number) => Math.round((amount / rate) * 100) / 100;
 export const isConverted = () => currency !== BASE;
 
+// --- amounts typed in any currency, whatever is on screen ---
+export const BASE_CURRENCY = BASE;
+const naira = makeFormatter(BASE);
+export const formatNaira = (n: number) => naira.format(n);
+// loads the daily rates if they aren't here yet; false if they couldn't be loaded
+export const ensureRates = () => loadRates();
+export const hasRate = (code: string) => code === BASE || !!rates?.[code];
+// an amount typed in `code` -> naira, to 2 decimal places; null while that currency's rate isn't loaded
+export function amountToNaira(amount: number, code: string): number | null {
+  if (code === BASE) return Math.round(amount * 100) / 100;
+  const r = rates?.[code];
+  return r ? Math.round((amount / r) * 100) / 100 : null;
+}
+
 // For useSyncExternalStore: App re-renders the pages when the shown currency changes.
 export const getCurrency = () => currency;
 export const getChosenCurrency = () => chosen;

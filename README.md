@@ -26,9 +26,9 @@ Trackr is a full-stack web app for tracking income and expenses. It shows where 
 - **Recurring transactions:** set up rent, salary or subscriptions once (weekly, monthly or yearly, with an optional end date) and Trackr records them on each date. Pause, resume, edit or delete a rule at any time, mark any new transaction as repeating straight from the add form, and see what's coming up on the dashboard.
 - **Savings goals:** save towards something (a laptop, an emergency fund) with an optional target date. Record money as you set it aside or take it out, and each goal shows its progress, your pace over the last 3 months, when you'll reach it at that pace, how much a month would hit the target date, and whether you're on track, behind or overdue. Reaching a goal is celebrated. Money set aside isn't counted as spending.
 - **Categories:** each user has their own and can create them while adding a transaction. Rename them, or delete one by moving its transactions and recurring rules into another, which also merges duplicates. Names are unique per user, ignoring case.
-- **Currencies:** amounts are stored in naira and can be shown in USD, GBP, EUR, KES, GHS, ZAR or CAD at daily exchange rates. Amounts typed in forms, budgets and imported statements are in the chosen currency and converted back to naira when saved.
+- **Currencies:** amounts are stored in naira and can be shown in USD, GBP, EUR, KES, GHS, ZAR or CAD at daily exchange rates. Every amount field has its own currency picker, so you can enter $10 while viewing naira; it shows the naira value and is saved in naira at today's rate. Imported statements are read in the chosen currency.
 - **Settings:** set your name for the dashboard greeting, switch between light, dark or system theme (also from the top bar), choose a currency, change your password, export all your data, or permanently delete your account and everything in it. The shared demo account can't change its password or be deleted.
-- **Look and feel:** Inter font, dark mode with no flash on load, toast notifications, keyboard-friendly dropdowns and dialogs, and a layout that works on phones. Logging out asks for confirmation first. Animations respect the device's reduce-motion setting, and the app has its own icon for browser tabs and iPhone home screens.
+- **Look and feel:** Inter font, dark mode with no flash on load, toast notifications, keyboard-friendly dropdowns and dialogs, its own date and month pickers that look the same in every browser, and a layout that works on phones. Logging out asks for confirmation first. Animations respect the device's reduce-motion setting, and the app has its own icon for browser tabs and iPhone home screens.
 - **Data isolation:** every query is scoped to the signed-in user, so no one can read or change anyone else's data. Automated tests check this.
 
 ## Tech stack
@@ -199,7 +199,7 @@ The client has 18 unit tests too (`cd client && npm test`), for the statement re
 
 ### End-to-end tests
 
-The `e2e/` folder holds 39 [Playwright](https://playwright.dev) tests that drive a real Chromium browser against the built web app and the real API. Each test signs up its own user, so they run in parallel without affecting each other. They cover:
+The `e2e/` folder holds 41 [Playwright](https://playwright.dev) tests that drive a real Chromium browser against the built web app and the real API. Each test signs up its own user, so they run in parallel without affecting each other. They cover:
 
 - sign-up with a name, login, a wrong password, logging out (with its confirmation), and an expired login
 - adding, editing, deleting and filtering transactions, loading long lists 50 at a time, and adding income from the dashboard
@@ -209,6 +209,7 @@ The `e2e/` folder holds 39 [Playwright](https://playwright.dev) tests that drive
 - savings goals: creating, adding and withdrawing money, the projection, reaching a goal, editing and deleting, and the demo's goals
 - importing the sample statement (15 new, then 15 duplicates on a second import) and exporting a CSV
 - dark mode surviving a reload with no white flash, switching currency, and changing your name
+- typing an amount in dollars while viewing naira, and the date picker's back-dating and blocked dates
 - the demo account and its protections
 - at iPhone size: the menu, the login page fitting the screen, the Amount and Date fields lining up, and 16px form text (measured, not guessed)
 - security: every page runs under the live site's Content-Security-Policy and **any test fails if the browser blocks something**, so the whole suite proves the policy doesn't break the app; one test also checks that an injected script is blocked, and Excel and PDF import (which load a background worker) work under it

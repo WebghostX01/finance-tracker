@@ -1,4 +1,4 @@
-import { apiPost, choose, expect, newUser, signInAs, test, today } from "../helpers";
+import { apiPost, choose, expect, newUser, pickDate, signInAs, test, today } from "../helpers";
 
 test("adding an expense creates its category and shows it in the list", async ({ page, request }) => {
   await signInAs(page, await newUser(request), "/transactions");
@@ -108,4 +108,68 @@ test("long lists load 50 at a time, and the summary covers every match", async (
   await expect(rowsShown).toHaveCount(5);
   await expect(summary).toContainText("5 transactions");
   await expect(summary).toContainText("Expenses ₦0");
+});
+
+test("an amount can be typed in another currency while viewing naira", async ({ page, request }) => {
+  const user = await newUser(request);
+  await apiPost(request, user, "/categories", { name: "Subscriptions" });
+  await signInAs(page, user, "/transactions");
+  await page.getByRole("button", { name: "Add transaction" }).click();
+
+  const dialog = page.getByRole("dialog");
+  await choose(page, "Currency for Amount", "USD US dollar", dialog);
+  await dialog.getByLabel(/^Amount/).fill("10");
+  await expect(dialog.getByText("≈ ₦12,500 at today's rate")).toBeVisible(); // $10 ÷ 0.0008 (the faked rate)
+  await choose(page, "Category", "Subscriptions", dialog);
+  await dialog.getByLabel("Note (optional)").fill("streaming");
+  await dialog.getByRole("button", { name: "Save" }).click();
+
+  await expect(page.getByText("Expense added")).toBeVisible();
+  // saved in naira; the page still shows naira
+  await expect(page.getByRole("listitem").filter({ hasText: "streaming" })).toContainText("₦12,500");
+});
+
+test("the date picker sets the date and won't pick days outside the allowed range", async ({ page, request }) => {
+  const user = await newUser(request);
+  await apiPost(request, user, "/categories", { name: "Food" });
+  await signInAs(page, user, "/transactions");
+
+  // pick an earlier date for a transaction
+  await page.getByRole("button", { name: "Add transaction" }).click();
+  let dialog = page.getByRole("dialog");
+  const d = new Date();
+  d.setUTCDate(d.getUTCDate() - 40);
+  const earlier = d.toISOString().slice(0, 10);
+  await pickDate(dialog, "Date", earlier);
+  await dialog.getByLabel(/^Amount/).fill("1500");
+  await choose(page, "Category", "Food", dialog);
+  await dialog.getByLabel("Note (optional)").fill("back-dated");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Expense added")).toBeVisible();
+
+  // it lands in its own month: pick that month in the filter
+  const [y, m] = earlier.split("-").map(Number);
+  const monthName = new Date(y, m - 1, 1).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+  await page.getByRole("button", { name: /^Month:/ }).click();
+  for (let shown = new Date().getUTCFullYear(); shown > y; shown--) await page.getByRole("button", { name: "Previous year" }).click();
+  await page.getByRole("button", { name: monthName, exact: true }).click();
+  await expect(page.getByRole("button", { name: `Month: ${monthName}` })).toBeVisible();
+  await expect(page.getByRole("listitem").filter({ hasText: "back-dated" })).toBeVisible();
+
+  // a goal's target date can't be in the past: yesterday is greyed out and can't be chosen
+  await page.getByRole("link", { name: "Goals" }).click();
+  await page.getByRole("button", { name: "New goal" }).click();
+  dialog = page.getByRole("dialog");
+  await dialog.getByLabel("By (optional)", { exact: true }).click();
+  // "today" in the forms is the UTC date, like the rest of the app
+  const yesterday = new Date();
+  yesterday.setUTCDate(yesterday.getUTCDate() - 1);
+  const iso = yesterday.toISOString().slice(0, 10);
+  const calendar = page.locator(".trackr-calendar");
+  // the calendar opens on today's month; yesterday may be in last month, which the min date hides
+  if (iso.slice(0, 7) === today().slice(0, 7)) {
+    await expect(calendar.locator(`[data-day="${iso}"] button`)).toBeDisabled();
+  } else {
+    await expect(calendar.getByRole("button", { name: /previous month/i })).toHaveAttribute("aria-disabled", "true");
+  }
 });

@@ -1,4 +1,4 @@
-import { expect, newUser, signInAs, test } from "../helpers";
+import { expect, newUser, pickDate, signInAs, test } from "../helpers";
 
 const inMonths = (n: number) => {
   const d = new Date();
@@ -15,7 +15,7 @@ test("a savings goal: create it, add and withdraw money, reach it, see it on the
   let dialog = page.getByRole("dialog");
   await dialog.getByLabel("What are you saving for?").fill("Laptop");
   await dialog.getByLabel(/^Target/).fill("100000");
-  await dialog.getByLabel("By (optional)").fill(inMonths(6));
+  await pickDate(dialog, "By (optional)", inMonths(6));
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Goal added: Laptop")).toBeVisible();
 

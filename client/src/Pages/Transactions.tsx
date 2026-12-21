@@ -6,6 +6,7 @@ import { formatMoney } from "../lib/format";
 import TransactionModal from "../components/TransactionsModal";
 import ConfirmDialog from "../components/ConfirmDialog";
 import Select from "../components/Select";
+import MonthField from "../components/MonthField";
 import { useToast } from "../context/useToast";
 import { useApiGet } from "../hooks/useApiGet";
 import type { Category, Transaction, TransactionPage, TransactionType } from "../types";
@@ -14,9 +15,6 @@ type ModalState = { open: boolean; type: TransactionType; transaction: Transacti
 
 const secondaryButton =
   "inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-surface px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50";
-
-const filterClass =
-  "rounded-lg border border-slate-300 bg-surface px-3 py-2 text-sm outline-none focus:border-blue-500";
 
 function formatDate(iso: string) {
   return new Date(iso).toLocaleDateString("en-GB", {
@@ -141,13 +139,7 @@ export default function Transactions() {
 
       {/* filters */}
       <div className="flex flex-wrap items-center gap-3">
-        <input
-          type="month"
-          aria-label="Month"
-          value={month}
-          onChange={(e) => setMonth(e.target.value)}
-          className={filterClass}
-        />
+        <MonthField value={month} onChange={setMonth} className="w-full sm:w-48" />
         <Select
           ariaLabel="Category"
           className="w-full sm:w-52"

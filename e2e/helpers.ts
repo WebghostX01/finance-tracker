@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { test as base, expect, type APIRequestContext, type Page } from "@playwright/test";
+import { test as base, expect, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import { API_URL, WEB_URL } from "./env";
 
 export { expect };
@@ -110,6 +110,19 @@ export async function signInAs(page: Page, user: TestUser, path = "/") {
 
 export const today = () => new Date().toISOString().slice(0, 10);
 export const thisMonth = () => today().slice(0, 7);
+
+// Pick a date (YYYY-MM-DD) in one of the app's date fields: open its calendar, choose the year and
+// month in the dropdowns, then click the day.
+export async function pickDate(scope: Page | Locator, label: string, iso: string) {
+  const page = "page" in scope ? scope.page() : scope;
+  await scope.getByLabel(label, { exact: true }).click();
+  const calendar = page.locator(".trackr-calendar");
+  const [year, month] = iso.split("-").map(Number);
+  await calendar.getByLabel("Choose the Year").selectOption(String(year));
+  await calendar.getByLabel("Choose the Month").selectOption(String(month - 1));
+  await calendar.locator(`[data-day="${iso}"]:not([data-outside]) button`).click();
+  await expect(calendar).toBeHidden();
+}
 
 // Choose an option in one of the app's dropdowns (Headless UI listbox), by its label.
 export async function choose(page: Page, label: string | RegExp, option: string, scope = page.locator("body")) {

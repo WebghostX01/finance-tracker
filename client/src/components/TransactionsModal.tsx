@@ -1,8 +1,10 @@
 import { useEffect, useState, type FormEvent } from "react";
 import axios from "axios";
 import { api } from "../lib/api";
-import { getCurrency, isConverted, toDisplay, toNaira } from "../lib/format";
+import { amountToNaira, getCurrency, toDisplay } from "../lib/format";
 import { useToast } from "../context/useToast";
+import AmountField from "./AmountField";
+import DateField from "./DateField";
 import Modal from "./Modal";
 import Select from "./Select";
 import TypeToggle from "./TypeToggle";
@@ -17,8 +19,8 @@ type Props = {
 };
 
 const NEW = "__new__";
+const RATES_ERROR = "Couldn't load exchange rates. Try again, or switch the amount to NGN.";
 const inputClass =
-  // block: sits right under its label, so a date field and a number field side by side line up
   "block w-full rounded-lg border border-slate-300 bg-surface px-3 py-2 text-sm outline-none focus:border-blue-500";
 
 const repeatOptions = [
@@ -43,6 +45,9 @@ function TransactionForm({ defaultType, transaction, onClose, onSaved }: Omit<Pr
   // typed in the currency on screen; saved in naira
   const initialAmount = transaction ? String(toDisplay(Number(transaction.amount))) : "";
   const [amount, setAmount] = useState(initialAmount);
+  // the amount can be typed in any currency; it starts as the one on screen
+  const initialCurrency = getCurrency();
+  const [amountCurrency, setAmountCurrency] = useState(initialCurrency);
   const [date, setDate] = useState(
     transaction ? transaction.date.slice(0, 10) : new Date().toISOString().slice(0, 10)
   );
@@ -72,6 +77,13 @@ function TransactionForm({ defaultType, transaction, onClose, onSaved }: Omit<Pr
       setError("Choose a category");
       return;
     }
+    // an untouched amount keeps its exact naira value, so converting back and forth can't nudge it
+    const untouched = transaction && amount === initialAmount && amountCurrency === initialCurrency;
+    const naira = untouched ? Number(transaction.amount) : amountToNaira(Number(amount), amountCurrency);
+    if (naira === null) {
+      setError(RATES_ERROR);
+      return;
+    }
     setError("");
     setSaving(true);
     try {
@@ -82,8 +94,7 @@ function TransactionForm({ defaultType, transaction, onClose, onSaved }: Omit<Pr
       }
 
       const payload = {
-        // an untouched amount keeps its exact naira value, so converting back and forth can't nudge it
-        amount: transaction && amount === initialAmount ? Number(transaction.amount) : toNaira(Number(amount)),
+        amount: naira,
         type,
         date,
         note: note.trim(),
@@ -120,28 +131,15 @@ function TransactionForm({ defaultType, transaction, onClose, onSaved }: Omit<Pr
       <TypeToggle value={type} onChange={setType} />
 
       <div className="grid grid-cols-2 gap-3">
-        <label className="block min-w-0 text-sm text-slate-600">
-          Amount{isConverted() && ` (${getCurrency()})`}
-          <input
-            type="number"
-            step="0.01"
-            min="0.01"
-            required
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-            className={`${inputClass} mt-1`}
-          />
-        </label>
-        <label className="block min-w-0 text-sm text-slate-600">
-          Date
-          <input
-            type="date"
-            required
-            value={date}
-            onChange={(e) => setDate(e.target.value)}
-            className={`${inputClass} mt-1`}
-          />
-        </label>
+        <AmountField
+          label="Amount"
+          required
+          value={amount}
+          onChange={setAmount}
+          currency={amountCurrency}
+          onCurrencyChange={setAmountCurrency}
+        />
+        <DateField label="Date" value={date} onChange={setDate} />
       </div>
 
       <Select

@@ -118,21 +118,49 @@
   }
 }
 
-/* iPhone Safari draws date fields natively: taller, wider than their column and centred.
-   Plain styling makes them match the other inputs. -webkit-touch-callout exists only on iOS,
-   so desktop browsers keep their calendar button. */
-@supports (-webkit-touch-callout: none) {
-  input[type="date"] {
-    -webkit-appearance: none;
-    appearance: none;
-    min-width: 0;
-    display: block;
-  }
-  input[type="date"]::-webkit-date-and-time-value {
-    text-align: left;
-    margin: 0;
-    min-height: 1.25em; /* keeps the height when the field is empty */
-  }
+/* The date picker's calendar (react-day-picker) in Trackr's colours. The blue and slate variables
+   change in dark mode, so the calendar follows the theme on its own. */
+.trackr-calendar .rdp-root {
+  --rdp-accent-color: var(--color-blue-600);
+  --rdp-accent-background-color: var(--color-blue-50);
+  --rdp-day-height: 2.25rem;
+  --rdp-day-width: 2.25rem;
+  --rdp-day_button-height: 2.125rem;
+  --rdp-day_button-width: 2.125rem;
+  --rdp-day_button-border-radius: 0.5rem;
+  --rdp-selected-border: 0;
+  --rdp-today-color: var(--color-blue-600);
+  --rdp-disabled-opacity: 0.3;
+  --rdp-outside-opacity: 0.4;
+  --rdp-nav-height: 2.25rem;
+  --rdp-nav_button-height: 2rem;
+  --rdp-nav_button-width: 2rem;
+  font-size: 0.875rem;
+}
+.trackr-calendar .rdp-selected .rdp-day_button {
+  background-color: var(--color-blue-600);
+  color: #fff;
+  font-weight: 600;
+}
+.trackr-calendar .rdp-today:not(.rdp-selected) .rdp-day_button {
+  font-weight: 600;
+}
+.trackr-calendar .rdp-day:not(.rdp-disabled):not(.rdp-selected) .rdp-day_button:hover {
+  background-color: var(--color-slate-100);
+}
+.trackr-calendar .rdp-weekday {
+  color: var(--color-slate-400);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+.trackr-calendar .rdp-caption_label,
+.trackr-calendar .rdp-dropdown {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.trackr-calendar .rdp-dropdown option {
+  background-color: var(--color-surface);
+  color: var(--color-slate-900);
 }
 
 /* no sliding or fading for people who've asked their device to reduce motion */

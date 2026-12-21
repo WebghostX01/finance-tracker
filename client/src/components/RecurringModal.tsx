@@ -1,8 +1,10 @@
 import { useEffect, useState, type FormEvent } from "react";
 import axios from "axios";
 import { api } from "../lib/api";
-import { getCurrency, isConverted, toDisplay, toNaira } from "../lib/format";
+import { amountToNaira, getCurrency, toDisplay } from "../lib/format";
 import { useToast } from "../context/useToast";
+import AmountField from "./AmountField";
+import DateField from "./DateField";
 import Modal from "./Modal";
 import Select from "./Select";
 import TypeToggle from "./TypeToggle";
@@ -16,8 +18,8 @@ type Props = {
 };
 
 const NEW = "__new__";
+const RATES_ERROR = "Couldn't load exchange rates. Try again, or switch the amount to NGN.";
 const inputClass =
-  // block: sits right under its label, so a date field and a number field side by side line up
   "block w-full rounded-lg border border-slate-300 bg-surface px-3 py-2 text-sm outline-none focus:border-blue-500";
 
 const frequencies = [
@@ -45,6 +47,9 @@ function RecurringForm({ rule, onClose, onSaved }: Omit<Props, "open">) {
   // typed in the currency on screen; saved in naira
   const initialAmount = rule ? String(toDisplay(Number(rule.amount))) : "";
   const [amount, setAmount] = useState(initialAmount);
+  // the amount can be typed in any currency; it starts as the one on screen
+  const initialCurrency = getCurrency();
+  const [amountCurrency, setAmountCurrency] = useState(initialCurrency);
   const [frequency, setFrequency] = useState<Frequency>(rule?.frequency ?? "MONTHLY");
   const [startDate, setStartDate] = useState(
     rule ? rule.startDate.slice(0, 10) : new Date().toISOString().slice(0, 10)
@@ -74,6 +79,13 @@ function RecurringForm({ rule, onClose, onSaved }: Omit<Props, "open">) {
       setError("Choose a category");
       return;
     }
+    // an untouched amount keeps its exact naira value, so converting back and forth can't nudge it
+    const untouched = rule && amount === initialAmount && amountCurrency === initialCurrency;
+    const naira = untouched ? Number(rule.amount) : amountToNaira(Number(amount), amountCurrency);
+    if (naira === null) {
+      setError(RATES_ERROR);
+      return;
+    }
     setError("");
     setSaving(true);
     try {
@@ -84,8 +96,7 @@ function RecurringForm({ rule, onClose, onSaved }: Omit<Props, "open">) {
       }
 
       const payload = {
-        // an untouched amount keeps its exact naira value, so converting back and forth can't nudge it
-        amount: rule && amount === initialAmount ? Number(rule.amount) : toNaira(Number(amount)),
+        amount: naira,
         type,
         frequency,
         startDate,
@@ -120,18 +131,14 @@ function RecurringForm({ rule, onClose, onSaved }: Omit<Props, "open">) {
       <TypeToggle value={type} onChange={setType} />
 
       <div className="grid grid-cols-2 gap-3">
-        <label className="block min-w-0 text-sm text-slate-600">
-          Amount{isConverted() && ` (${getCurrency()})`}
-          <input
-            type="number"
-            step="0.01"
-            min="0.01"
-            required
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-            className={`${inputClass} mt-1`}
-          />
-        </label>
+<AmountField
+          label="Amount"
+          required
+          value={amount}
+          onChange={setAmount}
+          currency={amountCurrency}
+          onCurrencyChange={setAmountCurrency}
+        />
         <Select
           label="Repeats"
           value={frequency}
@@ -141,26 +148,15 @@ function RecurringForm({ rule, onClose, onSaved }: Omit<Props, "open">) {
       </div>
 
       <div className="grid grid-cols-2 gap-3">
-        <label className="block min-w-0 text-sm text-slate-600">
-          First date
-          <input
-            type="date"
-            required
-            value={startDate}
-            onChange={(e) => setStartDate(e.target.value)}
-            className={`${inputClass} mt-1`}
-          />
-        </label>
-        <label className="block min-w-0 text-sm text-slate-600">
-          End date (optional)
-          <input
-            type="date"
-            min={startDate}
-            value={endDate}
-            onChange={(e) => setEndDate(e.target.value)}
-            className={`${inputClass} mt-1`}
-          />
-        </label>
+        <DateField label="First date" value={startDate} onChange={setStartDate} />
+        <DateField
+          label="End date (optional)"
+          optional
+          placeholder="No end date"
+          min={startDate}
+          value={endDate}
+          onChange={setEndDate}
+        />
       </div>
 
       <Select

@@ -5,7 +5,7 @@ const types: { value: TransactionType; label: string }[] = [
   { value: "INCOME", label: "Income" },
 ];
 
-// Expense / Income switch. The highlight slides between the two, and turns green for income.
+// Expense / Income switch. The highlight slides between the two, and turns brand blue for income.
 export default function TypeToggle({
   value,
   onChange,
@@ -20,7 +20,7 @@ export default function TypeToggle({
       <span
         aria-hidden
         className={`absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-md shadow-sm transition-[translate,background-color] duration-300 ease-out ${
-          income ? "translate-x-full bg-green-600" : "translate-x-0 bg-surface"
+          income ? "translate-x-full bg-blue-600" : "translate-x-0 bg-surface"
         }`}
       />
       {types.map((t) => {
